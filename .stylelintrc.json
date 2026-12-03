@@ -1,0 +1,82 @@
+{
+  "rules": {
+    "selector-class-pattern": [
+      "^[a-z][a-z0-9]*(-[a-z0-9]+)*(__[a-z0-9]+(-[a-z0-9]+)*)?(--[a-z0-9]+(-[a-z0-9]+)*)?$",
+      {
+        "message": "Name classes in BEM kebab-case: block__element--modifier, e.g. inventory-slot__icon--empty. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "selector-max-id": [
+      0,
+      {
+        "message": "Select by class, not by element name (#id): add a BEM class to the element. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "selector-max-type": [
+      0,
+      {
+        "message": "Select by class, not by type (Button, Label): add a BEM class to the element. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "selector-max-compound-selectors": [
+      3,
+      {
+        "message": "Keep selectors flat: with BEM most selectors need one class. Deep selectors slow down styling. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "selector-pseudo-class-allowed-list": [
+      ["hover", "active", "inactive", "focus", "disabled", "enabled", "checked", "root"],
+      {
+        "message": "USS supports only :hover, :active, :inactive, :focus, :disabled, :enabled, :checked and :root (use :checked, not :selected). [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "unit-allowed-list": [
+      ["px", "%", "deg", "grad", "rad", "turn", "s", "ms"],
+      {
+        "message": "USS lengths are px or %; angles deg, grad, rad or turn; times s or ms. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "property-disallowed-list": [
+      ["z-index", "gap", "row-gap", "column-gap", "/^grid/", "float", "box-shadow"],
+      {
+        "message": "USS does not support this property. Use flexbox layout, margins and element order instead. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      { "position": ["fixed", "sticky"] },
+      {
+        "message": "USS position is absolute or relative only. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "at-rule-allowed-list": [
+      ["import"],
+      {
+        "message": "USS supports only @import; there are no media queries, keyframes or font faces. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "selector-pseudo-element-allowed-list": [
+      [],
+      {
+        "message": "USS has no pseudo-elements (::before, ::after): add a child element with a BEM class. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "declaration-property-value-allowed-list": [
+      { "display": ["flex", "none"] },
+      {
+        "message": "USS display is flex or none; lay out with flexbox. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "declaration-no-important": [
+      true,
+      {
+        "message": "USS has no !important: raise specificity with a BEM modifier class instead. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ],
+    "selector-max-attribute": [
+      0,
+      {
+        "message": "USS has no attribute selectors: select by a BEM class. [.claude/rules/unity-ui-toolkit.md]"
+      }
+    ]
+  }
+}

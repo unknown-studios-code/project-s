@@ -1,0 +1,80 @@
+# Validates the pull request title with commitlint, using the same commitlint.config.mjs as the commit-msg
+# hook: type(scope): subject, a scope from scope-enum, at most 72 characters. The skip-title-check label
+# skips it. Runs when a pull request is opened, edited, updated or relabeled.
+
+# Security: pull_request_target runs with the base branch's code and a token that can read the
+# repository. The checkout below takes the base branch (the default for this event), never the
+# pull request's head, and the title reaches the shell only through an environment variable.
+
+name: PR Check
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: ${{ vars.NODE_VERSION }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validate-pr-title:
+    name: PR Check
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-title-check') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout base branch
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate required CI variables
+        uses: ./.github/actions/ci-preflight
+        with:
+          variables: NODE_VERSION
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install npm dependencies
+        run: |
+          npm ci --ignore-scripts
+
+      - name: Validate PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if printf '%s\n' "$PR_TITLE" | npx --no -- commitlint --verbose; then
+            exit 0
+          fi
+
+          {
+            echo "### PR title check failed"
+            echo
+            echo "Title: \`$PR_TITLE\`"
+            echo
+            echo "Expected \`type(scope): subject\`, with a scope from \`scope-enum\` in"
+            echo "\`commitlint.config.mjs\`, a lowercase subject, no final period and at most 72"
+            echo "characters. Example: \`feat(networking): add relay session bootstrap\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

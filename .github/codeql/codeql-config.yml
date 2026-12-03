@@ -1,0 +1,32 @@
+# CodeQL configuration file for Project S.
+# Analyzes only the project's own code. Third-party packages are imported at the Assets root under
+# vendor-chosen names, so an allow-list stays correct where a block-list would need every new vendor.
+
+name: "Project S CodeQL Configuration"
+
+paths:
+  - "Assets/_Project/**"
+  - ".github/**"
+  - "scripts/**"
+
+paths-ignore:
+  - "**/Generated/**"
+  - "**/*.designer.cs"
+  - "build/**"
+  - "Library/**"
+  - "Temp/**"
+  - "Logs/**"
+
+query-filters:
+  - exclude:
+      kind: metric
+
+  # Note the id format: the query help pages spell ids like "cs/linq-missed-select", but the
+  # scanner emits "cs/linq/missed-select". Filters match the emitted id, so copying an id
+  # from the docs produces a filter that silently matches nothing.
+
+  # "Missed 'readonly' opportunity": Unity's serializer writes [SerializeField] private
+  # fields from the Inspector rather than from code, so they look never-assigned here.
+  # Marking them readonly would break deserialization.
+  - exclude:
+      id: cs/missed-readonly-modifier

@@ -1,0 +1,93 @@
+# Pre-commit gate for the staged changes: checks the prerequisites, formats and verifies the staged files,
+# blocks secret-shaped file names, then scans the staged changes for secrets.
+
+# Docker must be installed and running: the secret scan at the end runs in a container.
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Docker is required for the secret-scan pre-commit gate but was not found on PATH." >&2
+  echo "Install Docker Desktop, ensure 'docker' is available in this shell, then retry the commit." >&2
+  exit 1
+fi
+
+if ! docker version --format '{{.Server.Version}}' >/dev/null 2>&1; then
+  echo "Docker is installed but the daemon is not reachable." >&2
+  echo "Start Docker Desktop and wait for it to finish starting, then retry the commit." >&2
+  exit 1
+fi
+
+# dotnet format checks the staged C# through the solution that Unity generates.
+if [ ! -f project-s.slnx ]; then
+  echo "project-s.slnx is missing, so 'dotnet format' cannot check the staged C#." >&2
+  echo "Open the project in Unity and let it finish compiling, then retry the commit." >&2
+  exit 1
+fi
+
+# Every staged script must already be listed in a ProjectS .csproj; dotnet format skips files it does not list.
+staged_scripts="$(git diff --cached --name-only --diff-filter=ACMR -- 'Assets/_Project/Scripts/*.cs')"
+uncompiled=0
+
+if [ -n "$staged_scripts" ]; then
+  old_ifs="$IFS"
+  IFS='
+'
+  for script in $staged_scripts; do
+    windows_path="$(printf '%s' "$script" | sed 's#/#\\#g')"
+    if ! grep -qF -e "Include=\"$script\"" -e "Include=\"$windows_path\"" ProjectS.*.csproj; then
+      echo "'$script' is not in any ProjectS .csproj yet, so dotnet format would skip it." >&2
+      uncompiled=1
+    fi
+  done
+  IFS="$old_ifs"
+fi
+
+if [ "$uncompiled" -ne 0 ]; then
+  echo "Run 'npm run unity:recompile' (or let the open Editor finish compiling), then retry the commit." >&2
+  exit 1
+fi
+
+# Formats and verifies the staged files with the tasks in package.json (CSharpier, dotnet format, Prettier,
+# stylelint), then stages what the formatters changed.
+npx lint-staged --relative
+
+# Blocks staged files whose extension is in the sensitive-files push ruleset (.key, .pem, .p12...).
+extensions=$(node -e "console.log(require('./.github/rulesets/push-rulesets/01-sensitive-files-protection.json').rules.find(function (r) { return r.type === 'file_extension_restriction'; }).parameters.restricted_file_extensions.join('\n'))")
+staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
+blocked=0
+
+while IFS= read -r ext; do
+  [ -n "$ext" ] || continue
+  while IFS= read -r file; do
+    case "$file" in
+      *"$ext")
+        echo "Blocked commit: '$file' has restricted extension '$ext' (secret-shaped filename; see .github/rulesets/push-rulesets/01-sensitive-files-protection.json)" >&2
+        blocked=1
+        ;;
+    esac
+  done <<STAGED_FILES
+$staged_files
+STAGED_FILES
+done <<EXTENSIONS
+$extensions
+EXTENSIONS
+
+if [ "$blocked" -ne 0 ]; then
+  exit 1
+fi
+
+# Scans the staged changes for secrets with Betterleaks, pinned by image digest. On Windows, cygpath gives
+# Docker a Windows path for the repository, and MSYS_NO_PATHCONV stops Git Bash from rewriting /repo.
+repo_root="$(git rev-parse --show-toplevel)"
+
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*)
+    repo_root="$(cygpath -w "$repo_root")"
+    export MSYS_NO_PATHCONV=1
+    ;;
+esac
+
+docker run --rm \
+  -e GIT_CONFIG_COUNT=1 \
+  -e GIT_CONFIG_KEY_0=safe.directory \
+  -e GIT_CONFIG_VALUE_0=/repo \
+  -v "${repo_root}:/repo" -w /repo \
+  ghcr.io/betterleaks/betterleaks@sha256:16f903f0100ce7358ef1f870858777e55bec94cf04c6b65c45d013274ea3311c \
+  git --pre-commit --redact --staged --verbose

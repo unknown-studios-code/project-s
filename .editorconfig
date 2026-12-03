@@ -1,0 +1,667 @@
+##################################################################################################
+# EditorConfig for Unity Projects                                                                #
+# https://editorconfig.org                                                                       #
+##################################################################################################
+
+root = true
+
+##################################################################################################
+# SECTION 1: CORE SETTINGS
+##################################################################################################
+
+# 1.1 All files
+[*]
+charset = utf-8
+max_line_length = 120
+indent_style = space
+indent_size = 2
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# 1.2 C# files
+[*.cs]
+indent_size = 4
+
+# 1.3 Markdown
+[*.{md,mdc}]
+trim_trailing_whitespace = false
+
+# 1.4 Unity Shader files
+[*.{shader,cginc,hlsl,compute}]
+indent_size = 4
+
+# 1.5 Unity data files (JSON-based)
+[*.{asmdef,asmref,inputactions}]
+indent_size = 2
+
+# 1.6 Unity UI Toolkit files
+[*.{uxml,uss}]
+indent_size = 2
+max_line_length = 120
+
+# 1.7 XML project and config files
+[*.{csproj,vbproj,props,targets,ruleset,config,nuspec,resx,vsixmanifest,vsct}]
+indent_size = 2
+
+# 1.8 JSON files
+[*.{json,json5}]
+indent_size = 2
+
+# 1.9 YAML files
+[*.{yml,yaml}]
+indent_size = 2
+
+# 1.10 Unity assets and binaries
+[*.{png,jpg,jpeg,gif,ico,exe,dll,so,zip,unity,meta,prefab,asset,mat,anim,controller,cubemap}]
+trim_trailing_whitespace = false
+insert_final_newline = false
+
+##################################################################################################
+# SECTION 2: C# FORMATTING RULES
+##################################################################################################
+
+[*.cs]
+
+# 2.1 Organize using directives
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+
+# 2.2 Newline options (Allman style)
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_new_line_before_members_in_object_initializers = true
+csharp_new_line_before_members_in_anonymous_types = true
+csharp_new_line_between_query_expression_clauses = true
+
+# 2.3 Indentation options
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+csharp_indent_labels = one_less_than_current
+csharp_indent_block_contents = true
+csharp_indent_braces = false
+csharp_indent_case_contents_when_block = false
+
+# 2.4 Spacing options
+csharp_space_after_comma = true
+csharp_space_before_comma = false
+csharp_space_between_method_declaration_name_and_open_parenthesis = false
+csharp_space_between_method_call_name_and_opening_parenthesis = false
+csharp_space_between_method_declaration_parameter_list_parentheses = false
+csharp_space_between_method_call_parameter_list_parentheses = false
+csharp_space_between_method_declaration_empty_parameter_list_parentheses = false
+csharp_space_between_method_call_empty_parameter_list_parentheses = false
+csharp_space_before_open_square_brackets = false
+csharp_space_between_empty_square_brackets = false
+csharp_space_between_square_brackets = false
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_space_between_parentheses = false
+csharp_space_after_cast = false
+csharp_space_around_binary_operators = before_and_after
+csharp_space_before_colon_in_inheritance_clause = true
+csharp_space_after_colon_in_inheritance_clause = true
+csharp_space_after_dot = false
+csharp_space_before_dot = false
+csharp_space_after_semicolon_in_for_statement = true
+csharp_space_before_semicolon_in_for_statement = false
+csharp_space_around_declaration_statements = false
+
+# 2.5 Wrapping options
+csharp_preserve_single_line_statements = false
+csharp_preserve_single_line_blocks = true
+
+# 2.6 Namespace options
+csharp_style_namespace_declarations = block_scoped:suggestion
+
+# 2.7 Using directive placement
+csharp_using_directive_placement = outside_namespace:suggestion
+
+##################################################################################################
+# SECTION 3: C# CODE STYLE RULES
+##################################################################################################
+
+[*.cs]
+
+# 3.1 "this." qualification
+dotnet_style_qualification_for_field = false:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_style_qualification_for_event = false:suggestion
+
+# 3.2 Language keywords vs framework type names
+dotnet_style_predefined_type_for_locals_parameters_members = true:suggestion
+dotnet_style_predefined_type_for_member_access = true:suggestion
+
+# 3.3 Modifier preferences
+dotnet_style_require_accessibility_modifiers = always:suggestion
+csharp_preferred_modifier_order = public,private,protected,internal,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,volatile,async:suggestion
+dotnet_style_readonly_field = true:suggestion
+
+# 3.4 Parentheses preferences
+dotnet_style_parentheses_in_arithmetic_binary_operators = always_for_clarity:suggestion
+dotnet_style_parentheses_in_relational_binary_operators = always_for_clarity:suggestion
+dotnet_style_parentheses_in_other_binary_operators = always_for_clarity:suggestion
+dotnet_style_parentheses_in_other_operators = never_if_unnecessary:suggestion
+
+# 3.5 Expression-level preferences
+dotnet_style_object_initializer = true:suggestion
+dotnet_style_collection_initializer = true:suggestion
+dotnet_style_explicit_tuple_names = true:suggestion
+dotnet_style_prefer_inferred_tuple_names = true:suggestion
+dotnet_style_prefer_inferred_anonymous_type_member_names = true:suggestion
+dotnet_style_prefer_auto_properties = false:silent
+dotnet_style_prefer_conditional_expression_over_assignment = false:silent
+dotnet_style_prefer_conditional_expression_over_return = false:silent
+dotnet_style_prefer_compound_assignment = true:suggestion
+dotnet_style_prefer_simplified_interpolation = true:suggestion
+dotnet_style_prefer_simplified_boolean_expressions = true:suggestion
+
+# 3.6 Null-checking preferences
+dotnet_style_coalesce_expression = true:suggestion
+dotnet_style_null_propagation = true:suggestion
+dotnet_style_prefer_is_null_check_over_reference_equality_method = true:suggestion
+
+# 3.7 'var' preferences
+csharp_style_var_for_built_in_types = false:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = false:suggestion
+
+# 3.8 Expression-bodied members
+csharp_style_expression_bodied_properties = when_on_single_line:suggestion
+csharp_style_expression_bodied_accessors = when_on_single_line:suggestion
+csharp_style_expression_bodied_indexers = when_on_single_line:suggestion
+csharp_style_expression_bodied_lambdas = when_on_single_line:suggestion
+csharp_style_expression_bodied_local_functions = when_on_single_line:suggestion
+csharp_style_expression_bodied_methods = false:suggestion
+csharp_style_expression_bodied_constructors = false:suggestion
+csharp_style_expression_bodied_operators = false:suggestion
+
+# 3.9 Pattern matching preferences
+csharp_style_pattern_matching_over_is_with_cast_check = true:suggestion
+csharp_style_pattern_matching_over_as_with_null_check = true:suggestion
+csharp_style_prefer_switch_expression = true:suggestion
+csharp_style_prefer_pattern_matching = true:suggestion
+csharp_style_prefer_not_pattern = true:suggestion
+
+# 3.10 Expression-level preferences (C#)
+csharp_style_inlined_variable_declaration = true:suggestion
+csharp_prefer_simple_default_expression = true:suggestion
+csharp_style_deconstructed_variable_declaration = true:suggestion
+csharp_style_prefer_index_operator = true:suggestion
+csharp_style_prefer_range_operator = true:suggestion
+csharp_style_implicit_object_creation_when_type_is_apparent = true:suggestion
+csharp_style_prefer_null_check_over_type_check = true:suggestion
+csharp_style_prefer_local_over_anonymous_function = true:suggestion
+csharp_style_prefer_tuple_swap = true:suggestion
+
+# 3.11 Null-checking preferences (C#)
+csharp_style_throw_expression = true:suggestion
+csharp_style_conditional_delegate_call = true:suggestion
+
+# 3.12 Code block preferences
+csharp_prefer_braces = true:suggestion
+csharp_prefer_simple_using_statement = true:suggestion
+
+# 3.13 Static local functions
+csharp_prefer_static_local_function = true:suggestion
+
+# 3.14 Unnecessary code
+dotnet_code_quality_unused_parameters = all:suggestion
+dotnet_remove_unnecessary_suppression_exclusions = none:suggestion
+csharp_style_unused_value_expression_statement_preference = discard_variable:silent
+csharp_style_unused_value_assignment_preference = discard_variable:suggestion
+
+# 3.15 Miscellaneous
+dotnet_style_operator_placement_when_wrapping = beginning_of_line
+dotnet_style_allow_multiple_blank_lines_experimental = false:suggestion
+dotnet_style_allow_statement_immediately_after_block_experimental = false:silent
+dotnet_style_namespace_match_folder = true:suggestion
+
+##################################################################################################
+# SECTION 4: NAMING CONVENTIONS
+##################################################################################################
+
+[*.cs]
+
+# 4.1 Naming Styles
+
+# PascalCase (e.g. MaxHealth, ExampleClass)
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+
+# camelCase (e.g. totalDamage, isSpecialDamage)
+dotnet_naming_style.camel_case.capitalization = camel_case
+
+# _camelCase (e.g. _isDead, _currentHealth)
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+
+# IPascalCase (e.g. IKillable, IDamageable)
+dotnet_naming_style.i_pascal_case.capitalization = pascal_case
+dotnet_naming_style.i_pascal_case.required_prefix = I
+
+# TPascalCase (e.g. TValue, TKey)
+dotnet_naming_style.t_pascal_case.capitalization = pascal_case
+dotnet_naming_style.t_pascal_case.required_prefix = T
+
+# 4.2 Symbol Groups
+
+# Interfaces
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.interfaces.applicable_accessibilities = *
+
+# Type parameters
+dotnet_naming_symbols.type_parameters.applicable_kinds = type_parameter
+dotnet_naming_symbols.type_parameters.applicable_accessibilities = *
+
+# Constant fields
+dotnet_naming_symbols.constants.applicable_kinds = field
+dotnet_naming_symbols.constants.applicable_accessibilities = *
+dotnet_naming_symbols.constants.required_modifiers = const
+
+# Public/protected static readonly fields
+dotnet_naming_symbols.public_static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.public_static_readonly_fields.applicable_accessibilities = public, protected, protected_internal
+dotnet_naming_symbols.public_static_readonly_fields.required_modifiers = static, readonly
+
+# Public/protected fields
+dotnet_naming_symbols.public_fields.applicable_kinds = field
+dotnet_naming_symbols.public_fields.applicable_accessibilities = public, protected, protected_internal
+
+# Private/internal fields
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, internal, private_protected
+
+# Private/internal static fields
+dotnet_naming_symbols.private_static_fields.applicable_kinds = field
+dotnet_naming_symbols.private_static_fields.applicable_accessibilities = private, internal, private_protected
+dotnet_naming_symbols.private_static_fields.required_modifiers = static
+
+# Parameters
+dotnet_naming_symbols.parameters.applicable_kinds = parameter
+dotnet_naming_symbols.parameters.applicable_accessibilities = *
+
+# Local variables and local functions
+dotnet_naming_symbols.locals.applicable_kinds = local, local_function
+dotnet_naming_symbols.locals.applicable_accessibilities = *
+
+# Methods
+dotnet_naming_symbols.methods.applicable_kinds = method
+dotnet_naming_symbols.methods.applicable_accessibilities = *
+
+# Properties
+dotnet_naming_symbols.properties.applicable_kinds = property
+dotnet_naming_symbols.properties.applicable_accessibilities = *
+
+# Events
+dotnet_naming_symbols.events.applicable_kinds = event
+dotnet_naming_symbols.events.applicable_accessibilities = *
+
+# Delegates
+dotnet_naming_symbols.delegates.applicable_kinds = delegate
+dotnet_naming_symbols.delegates.applicable_accessibilities = *
+
+# Types (class, struct, enum)
+dotnet_naming_symbols.types.applicable_kinds = class, struct, enum
+dotnet_naming_symbols.types.applicable_accessibilities = *
+
+# Namespaces
+dotnet_naming_symbols.namespaces.applicable_kinds = namespace
+dotnet_naming_symbols.namespaces.applicable_accessibilities = *
+
+# 4.3 Naming Rules
+
+# Interfaces must be IPascalCase
+dotnet_naming_rule.interfaces_must_be_i_pascal_case.symbols = interfaces
+dotnet_naming_rule.interfaces_must_be_i_pascal_case.style = i_pascal_case
+dotnet_naming_rule.interfaces_must_be_i_pascal_case.severity = warning
+
+# Type parameters must be TPascalCase
+dotnet_naming_rule.type_parameters_must_be_t_pascal_case.symbols = type_parameters
+dotnet_naming_rule.type_parameters_must_be_t_pascal_case.style = t_pascal_case
+dotnet_naming_rule.type_parameters_must_be_t_pascal_case.severity = warning
+
+# Constants must be PascalCase
+dotnet_naming_rule.constants_must_be_pascal_case.symbols = constants
+dotnet_naming_rule.constants_must_be_pascal_case.style = pascal_case
+dotnet_naming_rule.constants_must_be_pascal_case.severity = warning
+
+# Public/protected static readonly fields must be PascalCase
+dotnet_naming_rule.public_static_readonly_fields_must_be_pascal_case.symbols = public_static_readonly_fields
+dotnet_naming_rule.public_static_readonly_fields_must_be_pascal_case.style = pascal_case
+dotnet_naming_rule.public_static_readonly_fields_must_be_pascal_case.severity = warning
+
+# Private/internal static fields must be _camelCase
+dotnet_naming_rule.private_static_fields_must_be_underscore_camel_case.symbols = private_static_fields
+dotnet_naming_rule.private_static_fields_must_be_underscore_camel_case.style = underscore_camel_case
+dotnet_naming_rule.private_static_fields_must_be_underscore_camel_case.severity = warning
+
+# Public/protected fields must be PascalCase
+dotnet_naming_rule.public_fields_must_be_pascal_case.symbols = public_fields
+dotnet_naming_rule.public_fields_must_be_pascal_case.style = pascal_case
+dotnet_naming_rule.public_fields_must_be_pascal_case.severity = warning
+
+# Private/internal fields must be _camelCase
+dotnet_naming_rule.private_fields_must_be_underscore_camel_case.symbols = private_fields
+dotnet_naming_rule.private_fields_must_be_underscore_camel_case.style = underscore_camel_case
+dotnet_naming_rule.private_fields_must_be_underscore_camel_case.severity = warning
+
+# Parameters must be camelCase
+dotnet_naming_rule.parameters_must_be_camel_case.symbols = parameters
+dotnet_naming_rule.parameters_must_be_camel_case.style = camel_case
+dotnet_naming_rule.parameters_must_be_camel_case.severity = warning
+
+# Local variables must be camelCase
+dotnet_naming_rule.locals_must_be_camel_case.symbols = locals
+dotnet_naming_rule.locals_must_be_camel_case.style = camel_case
+dotnet_naming_rule.locals_must_be_camel_case.severity = warning
+
+# Methods must be PascalCase
+dotnet_naming_rule.methods_must_be_pascal_case.symbols = methods
+dotnet_naming_rule.methods_must_be_pascal_case.style = pascal_case
+dotnet_naming_rule.methods_must_be_pascal_case.severity = warning
+
+# Properties must be PascalCase
+dotnet_naming_rule.properties_must_be_pascal_case.symbols = properties
+dotnet_naming_rule.properties_must_be_pascal_case.style = pascal_case
+dotnet_naming_rule.properties_must_be_pascal_case.severity = warning
+
+# Events must be PascalCase
+dotnet_naming_rule.events_must_be_pascal_case.symbols = events
+dotnet_naming_rule.events_must_be_pascal_case.style = pascal_case
+dotnet_naming_rule.events_must_be_pascal_case.severity = warning
+
+# Delegates must be PascalCase
+dotnet_naming_rule.delegates_must_be_pascal_case.symbols = delegates
+dotnet_naming_rule.delegates_must_be_pascal_case.style = pascal_case
+dotnet_naming_rule.delegates_must_be_pascal_case.severity = warning
+
+# Types (class, struct, enum) must be PascalCase
+dotnet_naming_rule.types_must_be_pascal_case.symbols = types
+dotnet_naming_rule.types_must_be_pascal_case.style = pascal_case
+dotnet_naming_rule.types_must_be_pascal_case.severity = warning
+
+# Namespaces must be PascalCase
+dotnet_naming_rule.namespaces_must_be_pascal_case.symbols = namespaces
+dotnet_naming_rule.namespaces_must_be_pascal_case.style = pascal_case
+dotnet_naming_rule.namespaces_must_be_pascal_case.severity = warning
+
+##################################################################################################
+# SECTION 5: ANALYZER SETTINGS
+##################################################################################################
+
+[*.cs]
+
+# 5.1 Naming rule violations
+dotnet_diagnostic.IDE1006.severity = warning
+
+# 5.2 Remove unnecessary imports
+dotnet_diagnostic.IDE0005.severity = warning
+
+# 5.3 Simplify names
+dotnet_diagnostic.IDE0001.severity = suggestion
+
+# 5.4 Simplify member access
+dotnet_diagnostic.IDE0002.severity = suggestion
+
+# 5.5 Remove unnecessary cast
+dotnet_diagnostic.IDE0004.severity = suggestion
+
+# 5.6 Remove unreachable code
+dotnet_diagnostic.IDE0035.severity = warning
+
+# 5.7 Remove unused private members
+dotnet_diagnostic.IDE0051.severity = warning
+
+# 5.8 Remove unread private members
+dotnet_diagnostic.IDE0052.severity = suggestion
+
+# 5.9 Unnecessary assignment
+dotnet_diagnostic.IDE0059.severity = suggestion
+
+# 5.10 Unused expression value
+dotnet_diagnostic.IDE0058.severity = silent
+
+# 5.11 Namespace does not match folder structure
+dotnet_diagnostic.IDE0130.severity = none
+
+##################################################################################################
+# SECTION 6: UNITY ANALYZER RULES
+##################################################################################################
+
+[*.cs]
+
+# 6.1 Empty Unity message
+dotnet_diagnostic.UNT0001.severity = error
+
+# 6.2 Inefficient tag comparison
+dotnet_diagnostic.UNT0002.severity = error
+
+# 6.3 Usage of non generic GetComponent
+dotnet_diagnostic.UNT0003.severity = error
+
+# 6.4 Time.fixedDeltaTime used with Update
+dotnet_diagnostic.UNT0004.severity = error
+
+# 6.5 Time.deltaTime used with FixedUpdate
+dotnet_diagnostic.UNT0005.severity = error
+
+# 6.6 Incorrect message signature
+dotnet_diagnostic.UNT0006.severity = error
+
+# 6.7 Null coalescing on Unity objects
+dotnet_diagnostic.UNT0007.severity = error
+
+# 6.8 Null propagation on Unity objects
+dotnet_diagnostic.UNT0008.severity = error
+
+# 6.9 Missing static constructor with InitializeOnLoad
+dotnet_diagnostic.UNT0009.severity = error
+
+# 6.10 Component instance creation
+dotnet_diagnostic.UNT0010.severity = error
+
+# 6.11 ScriptableObject instance creation
+dotnet_diagnostic.UNT0011.severity = error
+
+# 6.12 Unused coroutine return value
+dotnet_diagnostic.UNT0012.severity = error
+
+# 6.13 Invalid or redundant SerializeField attribute
+dotnet_diagnostic.UNT0013.severity = error
+
+# 6.14 GetComponent called with non-Component or non-Interface type
+dotnet_diagnostic.UNT0014.severity = error
+
+# 6.15 Incorrect method signature with initialization attributes
+dotnet_diagnostic.UNT0015.severity = error
+
+# 6.16 Unsafe way to get the method name
+dotnet_diagnostic.UNT0016.severity = error
+
+# 6.17 SetPixels invocation is slow
+dotnet_diagnostic.UNT0017.severity = error
+
+# 6.18 System.Reflection features in performance critical messages
+dotnet_diagnostic.UNT0018.severity = error
+
+# 6.19 Unnecessary indirection call for GameObject.gameObject
+dotnet_diagnostic.UNT0019.severity = error
+
+# 6.20 MenuItem attribute used on non-static method
+dotnet_diagnostic.UNT0020.severity = error
+
+# 6.21 Unity message should be protected
+dotnet_diagnostic.UNT0021.severity = none
+
+# 6.22 Inefficient method to set position and rotation
+dotnet_diagnostic.UNT0022.severity = error
+
+# 6.23 Coalescing assignment on Unity objects
+dotnet_diagnostic.UNT0023.severity = error
+
+# 6.24 Give priority to scalar calculations over vector calculations
+dotnet_diagnostic.UNT0024.severity = error
+
+# 6.25 Input.GetKey overloads with KeyCode argument
+dotnet_diagnostic.UNT0025.severity = error
+
+# 6.26 GetComponent always allocates
+dotnet_diagnostic.UNT0026.severity = error
+
+# 6.27 Do not call PropertyDrawer.OnGUI()
+dotnet_diagnostic.UNT0027.severity = error
+
+# 6.28 Use non-allocating physics APIs
+dotnet_diagnostic.UNT0028.severity = error
+
+# 6.29 Pattern matching with null on Unity objects
+dotnet_diagnostic.UNT0029.severity = error
+
+# 6.30 Calling Destroy or DestroyImmediate on a Transform
+dotnet_diagnostic.UNT0030.severity = error
+
+# 6.31 Asset operations in LoadAttribute method
+dotnet_diagnostic.UNT0031.severity = error
+
+# 6.32 Inefficient method to set localPosition and localRotation
+dotnet_diagnostic.UNT0032.severity = error
+
+# 6.33 Incorrect message case
+dotnet_diagnostic.UNT0033.severity = error
+
+# 6.34 Vector3 conversion to Vector2
+dotnet_diagnostic.UNT0034.severity = error
+
+# 6.35 Vector2 conversion to Vector3
+dotnet_diagnostic.UNT0035.severity = error
+
+# 6.36 Inefficient method to get position and rotation
+dotnet_diagnostic.UNT0036.severity = error
+
+# 6.37 Inefficient method to get localPosition and localRotation
+dotnet_diagnostic.UNT0037.severity = error
+
+# 6.38 Cache WaitForSeconds invocations
+dotnet_diagnostic.UNT0038.severity = error
+
+# 6.39 Use RequireComponent with a self-invoking GetComponent
+dotnet_diagnostic.UNT0039.severity = error
+
+# 6.40 GameObject.isStatic is editor-only
+dotnet_diagnostic.UNT0040.severity = error
+
+# 6.41 Use Animator.StringToHash for repeated calls
+dotnet_diagnostic.UNT0041.severity = error
+
+# 6.42 Usage of Mesh array property in a loop
+dotnet_diagnostic.UNT0042.severity = error
+
+# 6.43 Possible typo in conditional compilation symbol
+dotnet_diagnostic.UNT0043.severity = error
+
+# 6.44 Use the non-allocating TextMeshPro text setter
+dotnet_diagnostic.UNT0044.severity = error
+
+# 6.45 Use non-allocating array access
+dotnet_diagnostic.UNT0045.severity = error
+
+# 6.46 Cache Shader.PropertyToID and similar lookups
+dotnet_diagnostic.UNT0046.severity = error
+
+##################################################################################################
+# SECTION 7: PROJECT ANALYZERS (StyleCop, switch statements, banned APIs, .NET rules)
+##################################################################################################
+
+# 7.1 StyleCop: every category off, then the adopted rules one by one
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpacingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.ReadabilityRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.NamingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.MaintainabilityRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.LayoutRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpecialRules.severity = none
+
+# Member order: fields, constructors, delegates, events, properties, indexers, methods
+dotnet_diagnostic.SA1201.severity = warning
+# Constants before fields
+dotnet_diagnostic.SA1203.severity = warning
+# Readonly fields before non-readonly fields
+dotnet_diagnostic.SA1214.severity = warning
+# One top-level type per file
+dotnet_diagnostic.SA1402.severity = warning
+# File name matches the first type name
+dotnet_diagnostic.SA1649.severity = warning
+# No regions
+dotnet_diagnostic.SA1124.severity = warning
+# One field per declaration
+dotnet_diagnostic.SA1132.severity = warning
+# A [SuppressMessage] states its Justification
+dotnet_diagnostic.SA1404.severity = warning
+
+# 7.2 Switch statements and switch expressions handle every enum member and have a default case
+dotnet_diagnostic.IDE0010.severity = warning
+dotnet_diagnostic.IDE0072.severity = warning
+
+# 7.3 Banned APIs: lists in .config/banned-symbols, one per layer plus one for all of them
+dotnet_diagnostic.RS0030.severity = warning
+
+# 7.4 .NET code-quality rules: only the rules listed here run
+# No redundant default initializers (= 0, = null, = false)
+dotnet_diagnostic.CA1805.severity = warning
+# No public instance fields in classes; structs may have them
+dotnet_diagnostic.CA1051.severity = warning
+dotnet_code_quality.CA1051.exclude_structs = true
+# No visible mutable static fields
+dotnet_diagnostic.CA2211.severity = warning
+# Catch specific exceptions
+dotnet_diagnostic.CA1031.severity = warning
+# Do not throw reserved or too-general exception types (Exception, NullReferenceException, IndexOutOfRangeException)
+dotnet_diagnostic.CA2201.severity = warning
+# No duplicate enum values
+dotnet_diagnostic.CA1069.severity = warning
+# Events are named as verb phrases, not with Before/After prefixes
+dotnet_diagnostic.CA1713.severity = warning
+# Type names carry no type-describing suffix such as Enum or Flags
+dotnet_diagnostic.CA1711.severity = warning
+# Enum values do not repeat the enum's name, reported on any prefixed value
+dotnet_diagnostic.CA1712.severity = warning
+dotnet_code_quality.CA1712.enum_values_prefix_trigger = AnyEnumValue
+# Methods stay small: cyclomatic complexity over the limit in .config/CodeMetricsConfig.txt
+dotnet_diagnostic.CA1502.severity = warning
+
+##################################################################################################
+# SECTION 8: PATH-SCOPED RULES
+##################################################################################################
+
+# 8.1 XML documentation on the exposed API of Simulation and Shared
+[Assets/_Project/Scripts/{Simulation,Shared}/**.cs]
+# Elements must be documented
+dotnet_diagnostic.SA1600.severity = warning
+# Partial elements must be documented
+dotnet_diagnostic.SA1601.severity = warning
+# Enumeration items must be documented
+dotnet_diagnostic.SA1602.severity = warning
+# Every parameter is documented
+dotnet_diagnostic.SA1611.severity = warning
+# Parameter docs match the parameters
+dotnet_diagnostic.SA1612.severity = warning
+# Parameter docs have text
+dotnet_diagnostic.SA1614.severity = warning
+# The return value is documented
+dotnet_diagnostic.SA1615.severity = warning
+# Return value docs have text
+dotnet_diagnostic.SA1616.severity = warning
+# Every type parameter is documented
+dotnet_diagnostic.SA1618.severity = warning
+
+# 8.2 Culture-explicit parsing, formatting and string comparison in Simulation, Shared and Server
+[Assets/_Project/Scripts/{Simulation,Shared,Server}/**.cs]
+# Specify CultureInfo
+dotnet_diagnostic.CA1304.severity = warning
+# Specify IFormatProvider
+dotnet_diagnostic.CA1305.severity = warning
+# Specify StringComparison
+dotnet_diagnostic.CA1310.severity = warning

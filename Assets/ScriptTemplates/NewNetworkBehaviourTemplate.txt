@@ -1,0 +1,9 @@
+using FishNet.Object;
+
+namespace #PROJECTNAMESPACE#
+{
+    public class #SCRIPTNAME# : NetworkBehaviour
+    {
+        #NOTRIM#
+    }
+}

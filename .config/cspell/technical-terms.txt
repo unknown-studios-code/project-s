@@ -1,0 +1,25 @@
+# Engine, package and tooling words that appear in identifiers and comments.
+Addressables
+asmdef
+Behaviour
+Behaviours
+Cinemachine
+firstgeargames
+Hashtable
+inputsystem
+Ldfld
+Ldftn
+Ldvirtftn
+memoryprofiler
+mscorlib
+netstandard
+nunit
+pathfinding
+playmode
+PROJECTNAMESPACE
+Reimports
+ROOTNAMESPACEBEGIN
+Scriptable
+slnx
+ugui
+warnaserror

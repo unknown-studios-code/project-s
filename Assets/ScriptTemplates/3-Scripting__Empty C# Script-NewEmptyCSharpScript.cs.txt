@@ -1,0 +1,7 @@
+namespace #PROJECTNAMESPACE#
+{
+    public class #SCRIPTNAME#
+    {
+        #NOTRIM#
+    }
+}

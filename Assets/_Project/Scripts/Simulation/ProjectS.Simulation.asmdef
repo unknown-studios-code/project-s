@@ -1,0 +1,14 @@
+{
+  "name": "ProjectS.Simulation",
+  "rootNamespace": "ProjectS.Simulation",
+  "defineConstraints": [],
+  "excludePlatforms": [],
+  "includePlatforms": [],
+  "precompiledReferences": [],
+  "references": [],
+  "versionDefines": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": false,
+  "noEngineReferences": true,
+  "overrideReferences": true
+}
