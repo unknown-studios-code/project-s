@@ -1,0 +1,22 @@
+<Project>
+  <!--
+    Unity's IDE packages write an <Analyzer> item for Microsoft.Unity.Analyzers that points into the installed
+    IDE extension, so its version differs between machines and CI. Remove it; Directory.Build.props references
+    the pinned NuGet package instead, which restore adds later and this evaluation-time removal does not touch.
+    The match is on the file name alone, without an item function, which the VS Code MSBuild language service
+    reports as an error (MSBLSP003) although MSBuild accepts it.
+  -->
+  <ItemGroup Condition="'$(IsProjectSAssembly)' == 'true'">
+    <_IdeUnityAnalyzer Include="Microsoft.Unity.Analyzers.dll" />
+    <Analyzer Remove="@(_IdeUnityAnalyzer)" MatchOnMetadata="Filename" />
+  </ItemGroup>
+
+  <!--
+    The Visual Studio package writes the lower of Unity's and the installed IDE's C# version, and "latest" when
+    no IDE is installed, as on CI. Pin the version Unity compiles, so dotnet format never suggests syntax
+    (collection expressions, IDE0300 to IDE0305) that Unity rejects. Raise it with the Unity version.
+  -->
+  <PropertyGroup Condition="'$(IsProjectSAssembly)' == 'true'">
+    <LangVersion>9.0</LangVersion>
+  </PropertyGroup>
+</Project>

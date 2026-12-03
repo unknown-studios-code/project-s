@@ -1,0 +1,49 @@
+# Names from works whose intellectual property the game must not use (GDD chapter 02, Intellectual property
+# boundaries): characters, places, organizations, items and skills. Mechanics and tropes are fine; these names
+# are not, in code, data or text. Each word is forbidden wherever it appears, so only distinctive names are listed:
+# common words a work also uses (cardinal, underworld, albedo, merry) stay allowed.
+
+# Sword Art Online
+!aincrad
+!alfheim
+!alicization
+!asuna
+!yuuki
+!kirito
+!kirigaya
+!kayaba
+!heathcliff
+!sinon
+!leafa
+!nervegear
+!amusphere
+!elucidator
+!starburst
+
+# Grimgar of Fantasy and Ash
+!grimgar
+!haruhiro
+!manato
+!moguzo
+!shihoru
+!kuzaku
+!setora
+!altana
+!damuro
+!renji
+
+# Log Horizon
+!shiroe
+!naotsugu
+!nyanta
+!eldertale
+
+# Overlord
+!nazarick
+!momonga
+!shalltear
+!ainz
+
+# Solo Leveling
+!jinwoo
+!igris

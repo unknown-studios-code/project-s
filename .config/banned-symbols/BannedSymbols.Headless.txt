@@ -1,0 +1,9 @@
+# Banned in ProjectS.Shared and ProjectS.Server: both compile into the dedicated server, which has no screen, camera,
+# audio or player input. Move presentation code to ProjectS.Client.
+
+N:UnityEngine.UI;The dedicated server has no UI; move UI code to ProjectS.Client. [.claude/rules/unity-architecture.md Rule 1]
+N:UnityEngine.UIElements;The dedicated server has no UI; move UI code to ProjectS.Client. [.claude/rules/unity-architecture.md Rule 1]
+T:UnityEngine.Input;The server never reads local input; it validates requests from clients. Read input in ProjectS.Client. [.claude/rules/unity-netcode.md Rule 1]
+T:UnityEngine.Camera;The dedicated server renders nothing; move camera code to ProjectS.Client. [.claude/rules/unity-architecture.md Rule 1]
+T:UnityEngine.AudioSource;The dedicated server plays no audio; move audio code to ProjectS.Client. [.claude/rules/unity-architecture.md Rule 1]
+T:UnityEngine.AudioListener;The dedicated server plays no audio; move audio code to ProjectS.Client. [.claude/rules/unity-architecture.md Rule 1]

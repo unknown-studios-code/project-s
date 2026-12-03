@@ -1,0 +1,28 @@
+{
+  "name": "ProjectS.Tests.EditMode",
+  "rootNamespace": "ProjectS.Tests.EditMode",
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "excludePlatforms": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "references": [
+    "ProjectS.Simulation",
+    "ProjectS.Shared",
+    "ProjectS.Client",
+    "ProjectS.Server",
+    "ProjectS.Editor",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "versionDefines": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": false,
+  "noEngineReferences": false,
+  "overrideReferences": true
+}

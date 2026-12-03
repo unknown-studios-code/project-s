@@ -1,0 +1,20 @@
+# Game terms from the GDD Glossary (chapter 98) and their Portuguese names (chapter 19). Spell them as the
+# Glossary does; a term the Glossary lacks is agreed with the user and added to the GDD first (update-gdd).
+Aegis
+Aegises
+AegisGuardian
+AegisTrial
+Affinity
+Alliance
+Deicides
+Devotees
+Domain
+Inquisitor
+Masterwork
+Masterworks
+Respawn
+Summoner
+Unaided
+Unbound
+Unique
+Uniques

@@ -1,0 +1,109 @@
+name: Unity Test
+description: Restore Unity Library cache, run Unity tests, and upload test artifacts.
+
+inputs:
+  unity-version:
+    description: Unity editor version to use.
+    required: true
+  test-mode:
+    description: Unity test mode to run.
+    required: true
+  library-cache-prefix:
+    description: Library cache key prefix, such as Library-Tests-EditMode. See the library-cache action for the key layout.
+    required: true
+  unity-cache-version:
+    description: UNITY_CACHE_VERSION, part of the Library cache key.
+    required: true
+  unity-license:
+    description: Unity license content.
+    required: true
+  unity-email:
+    description: Unity account email.
+    required: true
+  unity-password:
+    description: Unity account password.
+    required: true
+  git-private-token:
+    description: >-
+      Token that reads the private UPM git packages in Packages/manifest.json, such as
+      unknown-studios-code/fishnet-pro.
+    required: true
+  github-token:
+    description: GitHub token used to publish the Unity test check.
+    required: true
+  check-name:
+    description: Name for the Unity test results check.
+    required: true
+  coverage-options:
+    description: Coverage configuration for the Unity test runner.
+    required: true
+  test-results-artifact-name:
+    description: Artifact name for Unity test results.
+    required: true
+  coverage-artifact-name:
+    description: Artifact name for Unity coverage results.
+    required: true
+  artifact-retention-days:
+    description: Artifact retention period in days.
+    required: false
+    default: "7"
+
+runs:
+  using: composite
+  steps:
+    - name: Restore Library cache
+      uses: ./.github/actions/library-cache
+      with:
+        prefix: ${{ inputs.library-cache-prefix }}
+        unity-version: ${{ inputs.unity-version }}
+        cache-version: ${{ inputs.unity-cache-version }}
+
+    - name: Run Unity tests
+      id: tests
+      uses: game-ci/unity-test-runner@0ff419b913a3630032cbe0de48a0099b5a9f0ed9 # v4.3.1
+      env:
+        UNITY_LICENSE: ${{ inputs.unity-license }}
+        UNITY_EMAIL: ${{ inputs.unity-email }}
+        UNITY_PASSWORD: ${{ inputs.unity-password }}
+      with:
+        testMode: ${{ inputs.test-mode }}
+        unityVersion: ${{ inputs.unity-version }}
+        # Unity resolves Packages/manifest.json inside the container, and FishNet Pro comes from a private repository.
+        gitPrivateToken: ${{ inputs.git-private-token }}
+        githubToken: ${{ inputs.github-token }}
+        checkName: ${{ inputs.check-name }}
+        coverageOptions: ${{ inputs.coverage-options }}
+        # The actions default to editor image version 3, which unityci/editor no longer publishes for new Unity releases.
+        containerRegistryImageVersion: "4"
+
+    - name: Upload test results
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: ${{ inputs.test-results-artifact-name }}
+        # A literal path, not steps.tests.outputs.artifactsPath: that output is only set once Unity exits, so a run
+        # cancelled by the job timeout uploaded nothing, and the Unity log in here is the only record of where it hung.
+        path: artifacts
+        retention-days: ${{ inputs.artifact-retention-days }}
+
+    - name: Upload coverage report
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: ${{ inputs.coverage-artifact-name }}
+        path: CodeCoverage
+        retention-days: ${{ inputs.artifact-retention-days }}
+
+    - name: Print success summary
+      if: success()
+      shell: bash
+      run: |
+        echo "Unity ${{ inputs.test-mode }} tests passed."
+        echo "Test results and coverage artifacts were uploaded."
+
+    - name: Print failure summary
+      if: failure()
+      shell: bash
+      run: |
+        echo "Unity ${{ inputs.test-mode }} tests failed."
+        echo "Review the uploaded test results artifact for details."

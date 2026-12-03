@@ -1,0 +1,20 @@
+{
+  "name": "ProjectS.Client",
+  "rootNamespace": "ProjectS.Client",
+  "defineConstraints": [],
+  "excludePlatforms": [],
+  "includePlatforms": [],
+  "precompiledReferences": [],
+  "references": [
+    "ProjectS.Simulation",
+    "ProjectS.Shared",
+    "Unity.InputSystem",
+    "Unity.Cinemachine",
+    "FishNet.Runtime"
+  ],
+  "versionDefines": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": false,
+  "noEngineReferences": false,
+  "overrideReferences": false
+}

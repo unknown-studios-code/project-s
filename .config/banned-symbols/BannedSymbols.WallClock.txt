@@ -1,0 +1,10 @@
+# Banned in ProjectS.Shared, ProjectS.Client and ProjectS.Server: wall-clock time enters the game only through the
+# injected IWallClock (UTC), and the server resolves Brasilia time from its configuration. Simulation and the test
+# assemblies ban these in their own lists.
+
+P:System.DateTime.Now;Take UTC time from the injected IWallClock; local time depends on the machine. [.claude/rules/unity-architecture.md Rule 3]
+P:System.DateTime.Today;Take UTC time from the injected IWallClock; local time depends on the machine. [.claude/rules/unity-architecture.md Rule 3]
+P:System.DateTimeOffset.Now;Take UTC time from the injected IWallClock; local time depends on the machine. [.claude/rules/unity-architecture.md Rule 3]
+M:System.DateTime.ToLocalTime;Keep timestamps in UTC; convert to Brasilia time in the one tested place the server config names. [.claude/rules/unity-architecture.md Rule 3]
+M:System.DateTimeOffset.ToLocalTime;Keep timestamps in UTC; convert to Brasilia time in the one tested place the server config names. [.claude/rules/unity-architecture.md Rule 3]
+P:System.TimeZoneInfo.Local;Use the time zone the server config names (America/Sao_Paulo), not the machine's. [.claude/rules/unity-architecture.md Rule 3]

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
+  "version": "0.2",
+  "language": "en",
+  "files": ["Assets/_Project/Scripts/**/*.cs"],
+  "dictionaryDefinitions": [
+    { "name": "game-terms", "path": "./.config/cspell/game-terms.txt", "addWords": true },
+    { "name": "technical-terms", "path": "./.config/cspell/technical-terms.txt", "addWords": true },
+    { "name": "forbidden-ip-names", "path": "./.config/cspell/forbidden-ip-names.txt" }
+  ],
+  "dictionaries": ["game-terms", "technical-terms", "forbidden-ip-names", "csharp", "softwareTerms", "companies"],
+  "ignoreRegExpList": ["\b[0-9a-f]{32}\b"]
+}

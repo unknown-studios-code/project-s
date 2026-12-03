@@ -1,0 +1,4 @@
+# Banned in ProjectS.Shared only. The presentation bans it shares with Server are in BannedSymbols.Headless.txt.
+
+M:System.String.GetHashCode;String hash codes can differ between processes and platforms; use a stable ID or hash you define. [.claude/rules/unity-architecture.md Rule 3]
+T:UnityEngine.Time;Gameplay advances on the network tick; pass the tick in, and leave frame time to Client presentation. [.claude/rules/unity-netcode.md Rule 4]

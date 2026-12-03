@@ -1,0 +1,20 @@
+{
+  "name": "ProjectS.Server",
+  "rootNamespace": "ProjectS.Server",
+  "defineConstraints": [
+    "UNITY_SERVER || UNITY_EDITOR"
+  ],
+  "excludePlatforms": [],
+  "includePlatforms": [],
+  "precompiledReferences": [],
+  "references": [
+    "ProjectS.Simulation",
+    "ProjectS.Shared",
+    "FishNet.Runtime"
+  ],
+  "versionDefines": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": false,
+  "noEngineReferences": false,
+  "overrideReferences": false
+}

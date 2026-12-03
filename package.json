@@ -1,0 +1,72 @@
+{
+  "author": "Unknown Studios",
+  "description": "An action MMORPG where legendary Uniques exist once per server, choose who deserves them, and can be lost, and where the whole server must unite to break each divine Aegis.",
+  "homepage": "https://github.com/unknown-studios-code/project-s#readme",
+  "name": "project-s",
+  "version": "0.0.1",
+  "bugs": {
+    "url": "https://github.com/unknown-studios-code/project-s/issues"
+  },
+  "config": {
+    "commitizen": {
+      "path": "./node_modules/cz-conventional-changelog"
+    }
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "commitizen": "^4.3.2",
+    "cspell": "^8.19.4",
+    "cz-conventional-changelog": "^3.3.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
+    "prettier": "^3.9.9",
+    "stylelint": "^18.2.0"
+  },
+  "keywords": [
+    "mmorpg",
+    "action",
+    "pc",
+    "unity",
+    "multiplayer",
+    "dedicated-server"
+  ],
+  "lint-staged": {
+    "*.{json,md,mdc,yml,yaml}": "prettier --write --ignore-path .formatterignore",
+    "Assets/_Project/**/*.uss": "stylelint --allow-empty-input",
+    "Assets/_Project/Scripts/**/*.cs": [
+      "dotnet format project-s.slnx --severity info --verbosity quiet --exclude-diagnostics IDE0010 IDE0072 --include",
+      "dotnet csharpier format --ignore-path .formatterignore",
+      "dotnet format project-s.slnx --severity info --verify-no-changes --verbosity quiet --include",
+      "cspell --no-progress --no-must-find-files"
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/unknown-studios-code/project-s.git"
+  },
+  "scripts": {
+    "check": "npm run unity:recompile && npm run check:csharpier && npm run check:dotnet && npm run check:prettier && npm run check:uss && npm run check:source && npm run check:assets && npm run check:spell",
+    "check:assets": "pwsh -NoProfile -File scripts/checks/assets.ps1",
+    "check:csharpier": "dotnet csharpier check Assets/_Project/Scripts --ignore-path .formatterignore",
+    "check:dotnet": "dotnet format project-s.slnx --include \"Assets/_Project/Scripts/**/*.cs\" --severity info --verify-no-changes --verbosity quiet",
+    "check:prettier": "prettier --check \"**/*.{json,md,mdc,yml,yaml}\" --ignore-path .formatterignore",
+    "check:source": "pwsh -NoProfile -File scripts/checks/source.ps1",
+    "check:spell": "cspell --no-progress",
+    "check:uss": "stylelint \"Assets/_Project/**/*.uss\" --allow-empty-input",
+    "commit": "cz",
+    "format": "npm run unity:recompile && npm run format:dotnet && npm run format:csharpier && npm run format:prettier",
+    "format:csharpier": "dotnet csharpier format Assets/_Project/Scripts --ignore-path .formatterignore",
+    "format:dotnet": "dotnet format project-s.slnx --include \"Assets/_Project/Scripts/**/*.cs\" --severity info --verbosity quiet --exclude-diagnostics IDE0010 IDE0072",
+    "format:prettier": "prettier --write \"**/*.{json,md,mdc,yml,yaml}\" --ignore-path .formatterignore",
+    "prepare": "husky && dotnet tool restore",
+    "unity:console": "pwsh -NoProfile -File scripts/unity/console.ps1",
+    "unity:console:mark": "pwsh -NoProfile -File scripts/unity/console.ps1 -Mark",
+    "unity:open": "unity open .",
+    "unity:recompile": "pwsh -NoProfile -File scripts/unity/recompile.ps1",
+    "unity:status": "unity status --project-path .",
+    "unity:test:editmode": "pwsh -NoProfile -File scripts/unity/test.ps1 -Mode EditMode",
+    "unity:test:playmode": "pwsh -NoProfile -File scripts/unity/test.ps1 -Mode PlayMode"
+  },
+  "private": true
+}

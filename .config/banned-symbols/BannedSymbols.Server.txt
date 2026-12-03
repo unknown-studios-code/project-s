@@ -1,0 +1,7 @@
+# Banned in ProjectS.Server only. The presentation bans it shares with Shared are in BannedSymbols.Headless.txt.
+
+T:UnityEngine.Time;Advance gameplay on the network tick and pass the tick into Simulation; frame time differs per machine and load. [.claude/rules/unity-netcode.md Rule 4]
+T:FishNet.Managing.Client.ClientManager;The dedicated server has no local client; reach clients through ServerManager, RPCs or broadcasts. [.claude/rules/unity-netcode.md Rule 3]
+P:FishNet.Object.NetworkBehaviour.ClientManager;The dedicated server has no local client; reach clients through ServerManager, RPCs or broadcasts. [.claude/rules/unity-netcode.md Rule 3]
+P:System.DateTime.UtcNow;Take time from the injected IWallClock so tests control it; only its adapter reads the system clock, with a #pragma and its reason. [.claude/rules/unity-architecture.md Rule 3]
+P:System.DateTimeOffset.UtcNow;Take time from the injected IWallClock so tests control it; only its adapter reads the system clock, with a #pragma and its reason. [.claude/rules/unity-architecture.md Rule 3]

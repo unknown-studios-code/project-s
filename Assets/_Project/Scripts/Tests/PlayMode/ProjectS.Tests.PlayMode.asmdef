@@ -1,0 +1,24 @@
+{
+  "name": "ProjectS.Tests.PlayMode",
+  "rootNamespace": "ProjectS.Tests.PlayMode",
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "excludePlatforms": [],
+  "includePlatforms": [],
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "references": [
+    "ProjectS.Simulation",
+    "ProjectS.Shared",
+    "ProjectS.Client",
+    "ProjectS.Server",
+    "UnityEngine.TestRunner"
+  ],
+  "versionDefines": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": false,
+  "noEngineReferences": false,
+  "overrideReferences": true
+}

@@ -1,0 +1,72 @@
+<Project>
+  <!--
+    Imported by the SDK-style .csproj files that Unity generates at the repository root. dotnet format (the
+    pre-commit hook and the CI EditorConfig Check) and the IDE read it; Unity's own compiler never does.
+  -->
+
+  <!-- 1. Project assemblies, config paths and layers (a layer includes its split assemblies) -->
+  <PropertyGroup>
+    <IsProjectSAssembly>$(MSBuildProjectName.StartsWith('ProjectS.'))</IsProjectSAssembly>
+    <ProjectSConfigDirectory>$(MSBuildThisFileDirectory).config/</ProjectSConfigDirectory>
+    <BannedSymbolsDirectory>$(ProjectSConfigDirectory)banned-symbols/</BannedSymbolsDirectory>
+    <IsSimulationLayer>$([System.Text.RegularExpressions.Regex]::IsMatch($(MSBuildProjectName), '^ProjectS\.Simulation(\.|$)'))</IsSimulationLayer>
+    <IsSharedLayer>$([System.Text.RegularExpressions.Regex]::IsMatch($(MSBuildProjectName), '^ProjectS\.Shared(\.|$)'))</IsSharedLayer>
+    <IsClientLayer>$([System.Text.RegularExpressions.Regex]::IsMatch($(MSBuildProjectName), '^ProjectS\.Client(\.|$)'))</IsClientLayer>
+    <IsServerLayer>$([System.Text.RegularExpressions.Regex]::IsMatch($(MSBuildProjectName), '^ProjectS\.Server(\.|$)'))</IsServerLayer>
+    <IsTestsLayer>$([System.Text.RegularExpressions.Regex]::IsMatch($(MSBuildProjectName), '^ProjectS\.Tests(\.|$)'))</IsTestsLayer>
+  </PropertyGroup>
+
+  <!-- 2. .NET code-quality analyzers: only the rules .editorconfig lists -->
+  <PropertyGroup Condition="'$(IsProjectSAssembly)' == 'true'">
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <!-- Unity's netstandard2.1 projects get no default analysis level, so the mode needs an explicit level. -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>None</AnalysisMode>
+  </PropertyGroup>
+
+  <!-- 3. Pinned analyzer packages, StyleCop settings and the bans for every project assembly -->
+  <ItemGroup Condition="'$(IsProjectSAssembly)' == 'true'">
+    <PackageReference Include="Microsoft.Unity.Analyzers" Version="1.28.0" PrivateAssets="all" />
+    <PackageReference Include="StyleCop.Analyzers" Version="1.3.180" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+    <AdditionalFiles Include="$(ProjectSConfigDirectory)stylecop.json" />
+    <AdditionalFiles Include="$(ProjectSConfigDirectory)CodeMetricsConfig.txt" />
+    <AdditionalFiles Include="$(BannedSymbolsDirectory)BannedSymbols.All.txt" />
+  </ItemGroup>
+
+  <!-- 4. Banned APIs for Simulation -->
+  <ItemGroup Condition="'$(IsSimulationLayer)' == 'true'">
+    <AdditionalFiles Include="$(BannedSymbolsDirectory)BannedSymbols.Simulation.txt" />
+  </ItemGroup>
+
+  <!-- 5. Banned APIs for the dedicated server build (Shared and Server) -->
+  <ItemGroup Condition="'$(IsSharedLayer)' == 'true' or '$(IsServerLayer)' == 'true'">
+    <AdditionalFiles Include="$(BannedSymbolsDirectory)BannedSymbols.Headless.txt" />
+  </ItemGroup>
+
+  <!-- 5b. Wall-clock bans for the layers that run beside the network tick (Shared, Client, Server) -->
+  <ItemGroup Condition="'$(IsSharedLayer)' == 'true' or '$(IsClientLayer)' == 'true' or '$(IsServerLayer)' == 'true'">
+    <AdditionalFiles Include="$(BannedSymbolsDirectory)BannedSymbols.WallClock.txt" />
+  </ItemGroup>
+
+  <!-- 6. Banned APIs for Shared -->
+  <ItemGroup Condition="'$(IsSharedLayer)' == 'true'">
+    <AdditionalFiles Include="$(BannedSymbolsDirectory)BannedSymbols.Shared.txt" />
+  </ItemGroup>
+
+  <!-- 7. Banned APIs for Client -->
+  <ItemGroup Condition="'$(IsClientLayer)' == 'true'">
+    <AdditionalFiles Include="$(BannedSymbolsDirectory)BannedSymbols.Client.txt" />
+  </ItemGroup>
+
+  <!-- 8. Banned APIs for Server -->
+  <ItemGroup Condition="'$(IsServerLayer)' == 'true'">
+    <AdditionalFiles Include="$(BannedSymbolsDirectory)BannedSymbols.Server.txt" />
+  </ItemGroup>
+
+  <!-- 9. Banned APIs for the test assemblies, including NUnit's classic asserts -->
+  <ItemGroup Condition="'$(IsTestsLayer)' == 'true'">
+    <AdditionalFiles Include="$(BannedSymbolsDirectory)BannedSymbols.Tests.txt" />
+    <AdditionalFiles Include="$(BannedSymbolsDirectory)BannedSymbols.Tests.ClassicAsserts.txt" />
+  </ItemGroup>
+</Project>
