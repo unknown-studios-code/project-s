@@ -1,0 +1,11 @@
+# Banned in ProjectS.Client.
+
+N:UnityEngine.UI;Runtime UI is UI Toolkit (UnityEngine.UIElements). [.claude/rules/unity-ui-toolkit.md]
+P:UnityEngine.Renderer.material;Use sharedMaterial or a MaterialPropertyBlock; .material clones the material and leaks. [.claude/rules/unity-performance.md]
+P:UnityEngine.Renderer.materials;Use sharedMaterials or a MaterialPropertyBlock; .materials clones every material. [.claude/rules/unity-performance.md]
+T:UnityEngine.Input;Read input through the Input System actions in Settings/Input.
+T:UnityEngine.UIElements.UxmlFactory`2;Declare custom controls with [UxmlElement] on a partial class; UxmlFactory is the obsolete API. [.claude/rules/unity-ui-toolkit.md]
+T:UnityEngine.UIElements.UxmlTraits;Expose control attributes with [UxmlAttribute]; UxmlTraits is the obsolete API. [.claude/rules/unity-ui-toolkit.md]
+P:UnityEngine.MeshFilter.mesh;Use sharedMesh; mesh clones the mesh on first access and leaks it. [.claude/rules/unity-performance.md Rule 6]
+T:FishNet.Managing.Server.ServerManager;The client never acts as the server (dedicated server only); send a ServerRpc or a broadcast. [.claude/rules/unity-netcode.md Rule 1]
+P:FishNet.Object.NetworkBehaviour.ServerManager;The client never acts as the server (dedicated server only); send a ServerRpc or a broadcast. [.claude/rules/unity-netcode.md Rule 1]

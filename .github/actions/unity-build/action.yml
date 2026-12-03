@@ -1,0 +1,106 @@
+name: Unity Build
+description: Restore Unity Library cache, build a player or dedicated server, and upload build artifacts and logs.
+
+inputs:
+  unity-version:
+    description: Unity editor version to use.
+    required: true
+  target-platform:
+    description: Unity target platform, such as StandaloneWindows64 or StandaloneLinux64.
+    required: true
+  library-cache-prefix:
+    description: Library cache key prefix, such as Library-Windows. See the library-cache action for the key layout.
+    required: true
+  unity-cache-version:
+    description: UNITY_CACHE_VERSION, part of the Library cache key.
+    required: true
+  unity-license:
+    description: Unity license content.
+    required: true
+  unity-email:
+    description: Unity account email.
+    required: true
+  unity-password:
+    description: Unity account password.
+    required: true
+  artifact-name:
+    description: Artifact name for the build output.
+    required: true
+  artifact-path:
+    description: Path to the build output.
+    required: true
+  log-artifact-name:
+    description: Artifact name for build logs.
+    required: true
+  artifact-retention-days:
+    description: Artifact retention period in days.
+    required: false
+    default: "7"
+  build-profile:
+    description: Build Profile asset to activate, relative to the project root. Empty uses the target platform defaults.
+    required: false
+    default: ""
+  custom-parameters:
+    description: >-
+      Extra command-line arguments for the Unity build, such as "-standaloneBuildSubtarget Server" for a dedicated
+      server build. Empty adds nothing.
+    required: false
+    default: ""
+  version:
+    description: Player version (bundleVersion). Switches versioning to Custom when set; empty keeps Player Settings.
+    required: false
+    default: ""
+  save-library-cache:
+    description: >-
+      Whether to save the Library cache after the build. "false" restores only, for jobs whose Library must never seed
+      a cache other branches can read.
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Restore Library cache
+      uses: ./.github/actions/library-cache
+      with:
+        prefix: ${{ inputs.library-cache-prefix }}
+        unity-version: ${{ inputs.unity-version }}
+        cache-version: ${{ inputs.unity-cache-version }}
+        save: ${{ inputs.save-library-cache }}
+
+    - name: Build Unity player
+      uses: game-ci/unity-builder@eb1b9fba120c6e62c9fb7a7a81d6c107ce004c45 # v6.0.0
+      env:
+        UNITY_LICENSE: ${{ inputs.unity-license }}
+        UNITY_EMAIL: ${{ inputs.unity-email }}
+        UNITY_PASSWORD: ${{ inputs.unity-password }}
+      with:
+        targetPlatform: ${{ inputs.target-platform }}
+        unityVersion: ${{ inputs.unity-version }}
+        # unity-builder drops empty inputs instead of forwarding them, so buildProfile, customParameters
+        # and version are no-ops for callers that leave them unset.
+        buildProfile: ${{ inputs.build-profile }}
+        customParameters: ${{ inputs.custom-parameters }}
+        versioning: ${{ inputs.version != '' && 'Custom' || 'None' }}
+        version: ${{ inputs.version }}
+        # Pinned, not 'latest': resolving 'latest' calls the GitHub API unauthenticated, and shared
+        # runners can exhaust that rate limit (403). Review it when unity-builder is bumped.
+        cliVersion: v0.1.69
+
+    - name: Upload build artifact
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.artifact-path }}
+        retention-days: ${{ inputs.artifact-retention-days }}
+
+    - name: Upload build logs
+      uses: actions/upload-artifact@v7
+      if: failure()
+      with:
+        name: ${{ inputs.log-artifact-name }}
+        path: |
+          Library/Bee/artifacts/**/*.log
+          Logs/**
+        retention-days: ${{ inputs.artifact-retention-days }}

@@ -1,0 +1,11 @@
+# Opens Commitizen to compose the message when `git commit` runs without one.
+# $2 is the message source: empty for a bare `git commit`; "message", "commit",
+# "merge" or "squash" when git already has a message, so the hook does nothing.
+[ -z "$2" ] || exit 0
+
+# Commitizen needs a terminal. The subshell checks that /dev/tty can be opened;
+# without one (an IDE or a script), the hook exits and the commit goes on.
+( : < /dev/tty ) 2>/dev/null || exit 0
+
+exec < /dev/tty
+node_modules/.bin/cz --hook || true

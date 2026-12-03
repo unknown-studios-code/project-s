@@ -1,0 +1,45 @@
+[
+  { "name": "type: feat", "color": "1d76db", "description": "A new feature" },
+  { "name": "type: fix", "color": "1d76db", "description": "A bug fix" },
+  { "name": "type: docs", "color": "1d76db", "description": "Documentation only changes" },
+  { "name": "type: style", "color": "1d76db", "description": "Changes that do not affect the meaning of the code" },
+  { "name": "type: refactor", "color": "1d76db", "description": "A code change that neither fixes a bug nor adds a feature" },
+  { "name": "type: perf", "color": "1d76db", "description": "A code change that improves performance" },
+  { "name": "type: test", "color": "1d76db", "description": "Adding missing tests or correcting existing tests" },
+  { "name": "type: build", "color": "1d76db", "description": "Build system or external dependencies" },
+  { "name": "type: ci", "color": "1d76db", "description": "CI configuration files and scripts" },
+  { "name": "type: chore", "color": "1d76db", "description": "Other changes that do not modify source or test files" },
+  { "name": "type: revert", "color": "1d76db", "description": "Reverts a previous commit" },
+
+  { "name": "priority: critical", "color": "b60205", "description": "Blocks a release or breaks the game" },
+  { "name": "priority: high", "color": "d93f0b", "description": "Important, next in line" },
+  { "name": "priority: medium", "color": "fbca04", "description": "Normal priority" },
+  { "name": "priority: low", "color": "0e8a16", "description": "Can wait" },
+
+  { "name": "domain: combat", "color": "5319e7", "description": "Combat rules, weapons and skills" },
+  { "name": "domain: characters", "color": "5319e7", "description": "Characters and progression" },
+  { "name": "domain: items", "color": "5319e7", "description": "Items, Uniques, crafting and inventory" },
+  { "name": "domain: creatures", "color": "5319e7", "description": "Creatures, bosses and the Aegis" },
+
+  { "name": "client: ui", "color": "c5def5", "description": "UI Toolkit views and HUD" },
+  { "name": "client: input", "color": "c5def5", "description": "Input and controls" },
+  { "name": "client: audio", "color": "c5def5", "description": "Music, SFX and voice" },
+
+  { "name": "platform: networking", "color": "006b75", "description": "FishNet, replication and messages" },
+  { "name": "platform: simulation", "color": "006b75", "description": "ProjectS.Simulation rules shared by client and server" },
+  { "name": "platform: server", "color": "006b75", "description": "Server authority and dedicated server build" },
+  { "name": "platform: persistence", "color": "006b75", "description": "Saving and loading player and world data" },
+  { "name": "platform: rendering", "color": "006b75", "description": "URP, shaders and visual effects" },
+
+  { "name": "infra: build", "color": "bfdadc", "description": "Build pipeline and packages" },
+  { "name": "infra: ci", "color": "bfdadc", "description": "GitHub Actions workflows" },
+  { "name": "infra: tests", "color": "bfdadc", "description": "Test suites and test tooling" },
+  { "name": "infra: docs", "color": "bfdadc", "description": "Repository documentation and agent skills" },
+
+  { "name": "status: blocked", "color": "e99695", "description": "Waiting on something outside this PR" },
+  { "name": "status: in progress", "color": "fef2c0", "description": "Not ready for review yet" },
+  { "name": "status: needs review", "color": "d4c5f9", "description": "Ready for review" },
+  { "name": "status: needs testing", "color": "f9d0c4", "description": "Needs manual or multiplayer testing" },
+
+  { "name": "skip-title-check", "color": "ededed", "description": "Bypasses the PR Check title validation" }
+]

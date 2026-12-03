@@ -1,0 +1,3 @@
+# Checks the commit message with commitlint.config.mjs: a Conventional Commits type, a scope from
+# scope-enum, a lowercase subject and lines of at most 72 characters.
+npx --no -- commitlint --edit "$1"

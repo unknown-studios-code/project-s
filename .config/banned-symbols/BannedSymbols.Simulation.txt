@@ -1,0 +1,21 @@
+# Banned in ProjectS.Simulation: rules run every tick on client and server, so they stay deterministic and allocation-free.
+
+N:System.Linq;Write the loop; LINQ allocates on every call in per-tick code. [.claude/rules/unity-performance.md]
+P:System.DateTime.Now;Take time from the simulation tick passed in by the caller. [.claude/rules/unity-architecture.md]
+P:System.DateTime.UtcNow;Take time from the simulation tick passed in by the caller. [.claude/rules/unity-architecture.md]
+P:System.Environment.TickCount;Take time from the simulation tick passed in by the caller. [.claude/rules/unity-architecture.md]
+T:System.Random;Use a seeded random source passed in by the caller, so client and server agree. [.claude/rules/unity-architecture.md]
+P:System.DateTimeOffset.Now;Take time from the simulation tick passed in by the caller. [.claude/rules/unity-architecture.md]
+P:System.DateTimeOffset.UtcNow;Take time from the simulation tick passed in by the caller. [.claude/rules/unity-architecture.md]
+T:System.Diagnostics.Stopwatch;Take time from the simulation tick; measure performance with a ProfilerMarker in Client or Server.
+M:System.Guid.NewGuid;Use IDs assigned by the server and passed in, so client and server agree. [.claude/rules/unity-architecture.md]
+N:System.Threading.Tasks;Simulation code is synchronous and runs on the tick; schedule later work on a later tick. [.claude/rules/unity-architecture.md]
+T:System.Threading.Thread;Simulation code never blocks or starts threads; schedule the work on a later tick. [.claude/rules/unity-architecture.md]
+P:System.DateTime.Today;Take time from the simulation tick passed in by the caller. [.claude/rules/unity-architecture.md Rule 3]
+T:System.Environment;Take time and configuration from the caller; Simulation reads no process state. [.claude/rules/unity-architecture.md Rule 3]
+N:System.IO;Simulation does no I/O: the Server loads data and passes it in. [.claude/rules/unity-architecture.md Rule 3]
+N:System.Net;Simulation does no networking: Shared and Server carry messages. [.claude/rules/unity-architecture.md Rule 3]
+T:System.Security.Cryptography.RandomNumberGenerator;Take a seeded random source as input. [.claude/rules/unity-architecture.md Rule 3]
+T:System.Threading.Timer;Advance on the tick passed in by the caller. [.claude/rules/unity-architecture.md Rule 3]
+T:System.Threading.ThreadPool;Simulation runs on the caller's thread, one tick at a time. [.claude/rules/unity-architecture.md Rule 3]
+M:System.String.GetHashCode;String hash codes can differ between processes and platforms; use a stable ID or hash you define. [.claude/rules/unity-architecture.md Rule 3]

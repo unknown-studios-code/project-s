@@ -1,0 +1,17 @@
+{
+  "name": "ProjectS.Shared",
+  "rootNamespace": "ProjectS.Shared",
+  "defineConstraints": [],
+  "excludePlatforms": [],
+  "includePlatforms": [],
+  "precompiledReferences": [],
+  "references": [
+    "ProjectS.Simulation",
+    "FishNet.Runtime"
+  ],
+  "versionDefines": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": false,
+  "noEngineReferences": false,
+  "overrideReferences": false
+}

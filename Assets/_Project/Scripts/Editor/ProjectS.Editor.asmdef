@@ -1,0 +1,19 @@
+{
+  "name": "ProjectS.Editor",
+  "rootNamespace": "ProjectS.Editor",
+  "defineConstraints": [],
+  "excludePlatforms": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "precompiledReferences": [],
+  "references": [
+    "ProjectS.Simulation",
+    "ProjectS.Shared"
+  ],
+  "versionDefines": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true,
+  "noEngineReferences": false,
+  "overrideReferences": false
+}

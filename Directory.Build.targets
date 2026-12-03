@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    Unity's IDE packages write an <Analyzer> item for Microsoft.Unity.Analyzers that points into the installed
+    IDE extension, so its version differs between machines and CI. Remove it; Directory.Build.props references
+    the pinned NuGet package instead, which restore adds later and this evaluation-time removal does not touch.
+  -->
+  <ItemGroup Condition="'$(IsProjectSAssembly)' == 'true'">
+    <_IdeUnityAnalyzer Include="@(Analyzer->WithMetadataValue('Filename', 'Microsoft.Unity.Analyzers'))" />
+    <Analyzer Remove="@(_IdeUnityAnalyzer)" />
+  </ItemGroup>
+</Project>

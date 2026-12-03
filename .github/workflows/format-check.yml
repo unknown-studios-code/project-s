@@ -1,0 +1,256 @@
+# Format Check runs CSharpier, Prettier, stylelint, scripts/check-source.ps1 and scripts/check-assets.ps1.
+# EditorConfig Check boots Unity to generate the C# projects, then runs dotnet format --verify-no-changes
+# with the analyzers from Directory.Build.props. Runs on pull requests and on pushes to main.
+name: Format Check
+
+on:
+  pull_request:
+    paths:
+      - "**"
+      - "!.git/**"
+      - "!Library/**"
+      - "!Temp/**"
+      - "!Logs/**"
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: ${{ vars.NODE_VERSION }}
+  CI_FETCH_DEPTH: ${{ vars.CI_FETCH_DEPTH }}
+  UNITY_VERSION: ${{ vars.UNITY_VERSION }}
+  UNITY_CACHE_VERSION: ${{ vars.UNITY_CACHE_VERSION }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  format-check:
+    name: Format Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ env.CI_FETCH_DEPTH }}
+
+      - name: Validate required CI variables
+        uses: ./.github/actions/ci-preflight
+        with:
+          variables: NODE_VERSION CI_FETCH_DEPTH
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install npm dependencies
+        run: |
+          npm ci --ignore-scripts
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore .NET tools
+        run: |
+          dotnet tool restore
+
+      - name: Run CSharpier checks
+        run: |
+          npm run check:csharpier
+
+      - name: Run Prettier checks
+        run: |
+          npm run check:prettier
+
+      - name: Run USS checks
+        run: |
+          npm run check:uss
+
+      - name: Run source checks
+        run: |
+          npm run check:source
+
+      - name: Run asset checks
+        run: |
+          npm run check:assets
+
+      - name: Show Validation Summary
+        if: success()
+        run: |
+          echo "✅ All repository formatting checks passed!"
+          echo ""
+          echo "Validated:"
+          echo "  - CSharpier rules for runtime scripts"
+          echo "  - Prettier checks for JSON, Markdown, and YAML"
+          echo "  - Stylelint rules for UI Toolkit USS (.stylelintrc.json)"
+          echo "  - Source checks: TODO task IDs, comment banners, lambda subscriptions, UXML classes (scripts/check-source.ps1)"
+          echo "  - Asset checks: .meta pairing, Git LFS, asset naming (scripts/check-assets.ps1)"
+
+      - name: Show Validation Errors
+        if: failure()
+        run: |
+          echo "❌ Repository formatting validation failed!"
+          echo ""
+          echo "The logs above show which validation tool failed."
+          echo ""
+          echo "To fix locally:"
+          echo "  1. Install project dependencies: npm ci"
+          echo "  2. Restore .NET tools: dotnet tool restore"
+          echo "  3. Run npm run format, then npm run check"
+          echo "  4. Commit and push again"
+
+  editorconfig-check:
+    name: EditorConfig Check
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ env.CI_FETCH_DEPTH }}
+          lfs: false
+
+      - name: Validate required CI variables
+        uses: ./.github/actions/ci-preflight
+        with:
+          variables: UNITY_VERSION UNITY_CACHE_VERSION CI_FETCH_DEPTH
+
+      - name: Set up Git LFS
+        uses: ./.github/actions/lfs-setup
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+
+      - name: Restore Library cache
+        uses: ./.github/actions/library-cache
+        with:
+          prefix: Library-Format
+          unity-version: ${{ env.UNITY_VERSION }}
+          cache-version: ${{ env.UNITY_CACHE_VERSION }}
+          extra-restore-keys: Library-Tests-EditMode-${{ runner.os }}-${{ env.UNITY_VERSION }}-
+
+      - name: Generate C# project files
+        uses: game-ci/unity-builder@eb1b9fba120c6e62c9fb7a7a81d6c107ce004c45 # v6.0.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: StandaloneLinux64
+          buildMethod: ProjectS.Editor.Automation.SolutionSync.Sync
+          versioning: None
+          cliVersion: v0.1.69
+          allowDirtyBuild: true
+
+      - name: Resolve the Unity editor image
+        id: unity-image
+        run: |
+          image="$(docker images --filter=reference='unityci/editor:*' --format '{{.Repository}}:{{.Tag}}' | head -n 1)"
+
+          if [[ -z "$image" ]]; then
+            echo "No unityci/editor image is present, so the project files were not generated by one." >&2
+            exit 1
+          fi
+
+          echo "Using $image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Verify the generated projects
+        id: solution
+        run: |
+          solution=""
+
+          for candidate in ./*.slnx ./*.sln; do
+            if [[ -f "$candidate" ]]; then
+              solution="${candidate#./}"
+              break
+            fi
+          done
+
+          if [[ -z "$solution" ]]; then
+            echo "No solution was generated, so there is nothing for dotnet format to read." >&2
+            exit 1
+          fi
+
+          if ! grep -q 'Include="Microsoft.Unity.Analyzers"' Directory.Build.props; then
+            echo "Directory.Build.props no longer references Microsoft.Unity.Analyzers, so the UNT rules would not run." >&2
+            exit 1
+          fi
+
+          projects=(./*.csproj)
+          echo "$solution covers ${#projects[@]} projects; Directory.Build.props adds the pinned analyzers"
+          echo "solution=$solution" >> "$GITHUB_OUTPUT"
+
+      - name: Restore NuGet package cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Build.props', 'global.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Validate .editorconfig rules
+        run: |
+          mkdir -p "$HOME/.nuget/packages"
+
+          docker run --rm \
+            -v "${{ github.workspace }}:/github/workspace" \
+            -v "$HOME/.nuget/packages:/root/.nuget/packages" \
+            -w /github/workspace \
+            -e DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+            -e DOTNET_NOLOGO=1 \
+            "${{ steps.unity-image.outputs.image }}" \
+            bash -c '
+              set -euo pipefail
+
+              curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+              bash /tmp/dotnet-install.sh --jsonfile global.json --install-dir /usr/share/dotnet --no-path
+
+              /usr/share/dotnet/dotnet format "${{ steps.solution.outputs.solution }}" \
+                --include "Assets/_Project/Scripts/**/*.cs" \
+                --severity info \
+                --verify-no-changes \
+                --verbosity quiet
+            '
+
+      - name: Show Validation Summary
+        if: success()
+        run: |
+          echo "✅ Every rule declared in .editorconfig holds!"
+          echo ""
+          echo "Validated across the generated Unity assemblies:"
+          echo "  - Naming conventions (section 4)"
+          echo "  - IDE analyzer severities (sections 3 and 5)"
+          echo "  - Unity analyzer rules, UNT0001 to UNT0046 (section 6)"
+          echo "  - StyleCop rules, switch statements, banned APIs and .NET rules (section 7)"
+          echo "  - XML docs and culture rules for specific layers (section 8)"
+
+      - name: Show Validation Errors
+        if: failure()
+        run: |
+          echo "❌ .editorconfig validation failed!"
+          echo ""
+          echo "Each line above names the file, the rule, and the severity."
+          echo ""
+          echo "To fix locally:"
+          echo "  1. Open the project in Unity and let it finish compiling"
+          echo "  2. Run npm run format:dotnet to apply what is auto-fixable"
+          echo "  3. Fix the rest by hand, then run npm run check:dotnet"
+          echo "  4. Commit and push again"

@@ -1,0 +1,5 @@
+# Runs the Git LFS pre-push hook, which uploads the LFS objects the pushed commits point to.
+# Husky owns core.hooksPath, so the Git LFS hooks run from here instead of .git/hooks; a push
+# without them sends only the pointers, and GitHub rejects it (GH008).
+command -v git-lfs >/dev/null 2>&1 || { printf >&2 "\n%s\n\n" "This repository is configured for Git LFS but 'git-lfs' was not found on your path. Install Git LFS, then retry the push."; exit 2; }
+git lfs pre-push "$@"
