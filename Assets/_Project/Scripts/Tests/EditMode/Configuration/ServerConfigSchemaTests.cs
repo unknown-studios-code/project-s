@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using NUnit.Framework;
+using ProjectS.Server.Configuration;
+using UnityEngine;
+
+namespace ProjectS.Tests.EditMode.Configuration
+{
+    public class ServerConfigSchemaTests
+    {
+        private const string CommittedFilePath = "Assets/_Project/Data/Server/ServerConfig.json";
+
+        private const string ConfigTemplate =
+            "{{\"Network\":{{\"Port\":{0},\"MaximumClients\":250,"
+            + "\"LatencySimulation\":{{\"IsEnabled\":true,\"RoundTripMilliseconds\":{1}}}}}}}";
+
+        private CultureInfo _originalCulture;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _originalCulture = CultureInfo.CurrentCulture;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            CultureInfo.CurrentCulture = _originalCulture;
+        }
+
+        [Test]
+        public void TryParse_CommittedFile_HasNoErrors()
+        {
+            // GIVEN
+            string text = File.ReadAllText(CommittedFilePath);
+            var errors = new List<string>();
+
+            // WHEN
+            ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            Assert.That(errors, Is.Empty, "The committed ServerConfig.json must load on a dedicated server.");
+        }
+
+        [Test]
+        public void ToJson_CommittedFile_WritesTheSameKeysTheFileHas()
+        {
+            // GIVEN
+            string text = File.ReadAllText(CommittedFilePath);
+            ServerConfig config = JsonUtility.FromJson<ServerConfig>(text);
+
+            // WHEN
+            string roundTrip = JsonUtility.ToJson(config);
+
+            // THEN
+            Assert.That(
+                JsonKeyPaths.Of(text),
+                Is.EquivalentTo(JsonKeyPaths.Of(roundTrip)),
+                "Every key in ServerConfig.json must map to a ServerConfig field and every field must have a key: "
+                    + "JsonUtility silently ignores an unknown key and leaves a missing one at its default."
+            );
+        }
+
+        [Test]
+        public void TryParse_MissingNetworkSection_IsRejectedNamingTheKey()
+        {
+            // GIVEN
+            var errors = new List<string>();
+
+            // WHEN
+            bool isValid = ServerConfigParser.TryParse("{}", out _, errors);
+
+            // THEN
+            Assert.That(isValid, Is.False, "A config without the Network section must be rejected.");
+            Assert.That(errors, Has.Some.StartsWith("Network "), "The error must name the missing Network key.");
+        }
+
+        [TestCase(0, 150, "Network.Port")]
+        [TestCase(65536, 150, "Network.Port")]
+        [TestCase(7770, -1, "Network.LatencySimulation.RoundTripMilliseconds")]
+        public void TryParse_ValueOutOfRange_IsRejectedNamingTheKey(int port, int roundTripMilliseconds, string key)
+        {
+            // GIVEN
+            string text = ConfigText(port, roundTripMilliseconds);
+            var errors = new List<string>();
+
+            // WHEN
+            bool isValid = ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            Assert.That(isValid, Is.False, $"{key} out of range must reject the config.");
+            Assert.That(errors, Has.Some.StartsWith(key + " "), $"The error must name {key}.");
+        }
+
+        [Test]
+        public void TryParse_UnknownKey_IsRejectedNamingTheKey()
+        {
+            // GIVEN
+            string text = ConfigText(7770, 150).Replace("\"Port\"", "\"Prot\"");
+            var errors = new List<string>();
+
+            // WHEN
+            bool isValid = ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            Assert.That(isValid, Is.False, "A misspelled key must reject the config instead of reading a default.");
+            Assert.That(errors, Has.Some.StartsWith("Network.Prot "), "The error must name the unknown key.");
+        }
+
+        [Test]
+        public void TryParse_PortugueseCulture_ReadsTheSameValuesAsInvariant()
+        {
+            // GIVEN
+            string text = File.ReadAllText(CommittedFilePath);
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            ServerConfigParser.TryParse(text, out ServerConfig invariant, new List<string>());
+            CultureInfo.CurrentCulture = new CultureInfo("pt-BR");
+
+            // WHEN
+            ServerConfigParser.TryParse(text, out ServerConfig portuguese, new List<string>());
+
+            // THEN
+            Assert.That(
+                portuguese,
+                Is.EqualTo(invariant),
+                "A pt-BR server must read every value, decimals included, as an invariant-culture server does."
+            );
+        }
+
+        private static string ConfigText(int port, int roundTripMilliseconds)
+        {
+            return string.Format(CultureInfo.InvariantCulture, ConfigTemplate, port, roundTripMilliseconds);
+        }
+    }
+}
