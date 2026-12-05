@@ -6,5 +6,9 @@
       "IsEnabled": true,
       "RoundTripMilliseconds": 150
     }
+  },
+  "Movement": {
+    "SpeedMetersPerSecond": 5,
+    "DisplacementToleranceRatio": 1.1
   }
 }

@@ -9,6 +9,8 @@ using FishNet.Object;
 using FishNet.Transporting;
 using ProjectS.Server.Characters;
 using ProjectS.Server.Configuration;
+using ProjectS.Server.Networking;
+using ProjectS.Simulation.Characters;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -38,6 +40,9 @@ namespace ProjectS.Server.Core
 
         private ServerConfig _config;
         private bool _hasStarted;
+        private MovementRules _movementRules;
+        private MovementValidator _movementValidator;
+        private PredictionSettingsSender _predictionSettingsSender;
         private CharacterSpawner _characterSpawner;
 
         private void OnEnable()
@@ -61,6 +66,7 @@ namespace ProjectS.Server.Core
             }
 
             ConfigureTransport(_config.Network);
+            CreateMovementHandlers(_config.Movement);
             _networkManager.ServerManager.StartConnection();
         }
 
@@ -84,6 +90,18 @@ namespace ProjectS.Server.Core
             );
             transportManager.LatencySimulator.SetLatency(latencyMilliseconds);
             transportManager.LatencySimulator.SetEnabled(latencySimulation.IsEnabled);
+        }
+
+        private void CreateMovementHandlers(MovementConfig movement)
+        {
+            MovementSettings settings = movement.ToSettings();
+            _movementRules = new MovementRules(settings);
+            _movementValidator = new MovementValidator(
+                _movementRules,
+                (float)_networkManager.TimeManager.TickDelta,
+                new ConsoleRejectionLogger()
+            );
+            _predictionSettingsSender = new PredictionSettingsSender(_networkManager.ServerManager, settings);
         }
 
         private void OnLocalServerConnectionState(ServerConnectionStateArgs args)
@@ -122,7 +140,15 @@ namespace ProjectS.Server.Core
 
             _networkManager.CacheObjects(_characterPrefab, _config.Network.MaximumClients, asServer: true);
             var spawnPointRotation = new SpawnPointRotation(spawnPoints.GetPoses());
-            _characterSpawner = new CharacterSpawner(_networkManager, _characterPrefab, spawnPointRotation, arena);
+            _characterSpawner = new CharacterSpawner(
+                _networkManager,
+                _characterPrefab,
+                spawnPointRotation,
+                arena,
+                _predictionSettingsSender,
+                _movementValidator,
+                _movementRules
+            );
         }
 
         private static ArenaSpawnPoints FindSpawnPoints(Scene arena)

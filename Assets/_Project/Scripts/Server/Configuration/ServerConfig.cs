@@ -10,5 +10,7 @@ namespace ProjectS.Server.Configuration
     internal struct ServerConfig
     {
         public NetworkConfig Network;
+
+        public MovementConfig Movement;
     }
 }
