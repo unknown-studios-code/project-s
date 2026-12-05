@@ -32,5 +32,29 @@ namespace ProjectS.Tests.EditMode.Configuration
                 "The server's simulator latency must be the target round trip less the tick the ping already counts."
             );
         }
+
+        // Only an enabled simulator in a release build is ignored: the Editor and development builds run it.
+        [TestCase(true, false, true)]
+        [TestCase(true, true, false)]
+        [TestCase(false, false, false)]
+        public void IsIgnoredBy_EnabledOrNotInEachBuild_IsTrueOnlyForAnEnabledReleaseBuild(
+            bool isEnabled,
+            bool isDebugBuild,
+            bool expected
+        )
+        {
+            // GIVEN
+            var config = new LatencySimulationConfig { IsEnabled = isEnabled, RoundTripMilliseconds = 150 };
+
+            // WHEN
+            bool isIgnored = config.IsIgnoredBy(isDebugBuild);
+
+            // THEN
+            Assert.That(
+                isIgnored,
+                Is.EqualTo(expected),
+                "A release server build must warn that its enabled latency simulation does nothing, and only then."
+            );
+        }
     }
 }

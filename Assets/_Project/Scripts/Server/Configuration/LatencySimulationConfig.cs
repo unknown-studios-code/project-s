@@ -26,5 +26,13 @@ namespace ProjectS.Server.Configuration
             double latencyMilliseconds = RoundTripMilliseconds - (tickDeltaSeconds * 1000d);
             return Math.Max(0L, (long)Math.Round(latencyMilliseconds, MidpointRounding.AwayFromZero));
         }
+
+        /// <summary>Gets whether the section asks for latency the running build cannot simulate.</summary>
+        /// <param name="isDebugBuild">True in the Editor and in a development build (Debug.isDebugBuild).</param>
+        /// <returns>True when the simulator is enabled in a release build, whose FishNet transport never runs it.</returns>
+        public readonly bool IsIgnoredBy(bool isDebugBuild)
+        {
+            return IsEnabled && !isDebugBuild;
+        }
     }
 }

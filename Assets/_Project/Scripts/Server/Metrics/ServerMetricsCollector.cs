@@ -73,11 +73,19 @@ namespace ProjectS.Server.Metrics
             _serverManager.OnRemoteConnectionState += OnServerManagerRemoteConnectionState;
         }
 
-        /// <summary>Counts the hits <paramref name="hitResolver"/> resolves, from the arena's load on.</summary>
+        /// <summary>
+        /// Counts the hits <paramref name="hitResolver"/> resolves, from the arena's load on. Call it after the
+        /// resolver's <see cref="HitResolver.Initialize"/>, so each tick's duration includes the hits it resolved.
+        /// </summary>
         public void TrackHits(HitResolver hitResolver)
         {
             _hitResolver = hitResolver;
             _hitResolver.HitResolved += OnHitResolverHitResolved;
+
+            // OnPostTick handlers run in the order they subscribed, and the resolver subscribed after this collector:
+            // subscribing again ends the tick after the hits resolve, and publishes them on the tick that resolved them.
+            _timeManager.OnPostTick -= OnTimeManagerPostTick;
+            _timeManager.OnPostTick += OnTimeManagerPostTick;
         }
 
         public void Dispose()

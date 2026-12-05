@@ -12,7 +12,7 @@ namespace ProjectS.Client.Combat
     /// the same rules the server uses against a local timeline of the character's combat states. Each tick it takes
     /// the attack press the input provider kept, then plays the swing at once and sends the request; the outcome is
     /// not predicted, and a refusal from the server gives back the attack it counted locally, so the next press is not
-    /// held back by a cooldown the server never started.
+    /// held back by a cooldown the server never started; a dodge predicted since that attack stays counted.
     /// </summary>
     /// <remarks>
     /// It is also the owned character's movement input: it passes the provider's requests through and keeps a dodge
@@ -85,6 +85,24 @@ namespace ProjectS.Client.Combat
             return _inputProvider.TryConsumeAttackPress();
         }
 
+        /// <summary>
+        /// Gets the timeline without the attack the server refused: the state and the last attack start from before
+        /// it, and the last dodge from now, in Dodge when the dodge was predicted after the attack. The movement has
+        /// already predicted that dodge, so dropping it would let the next press dodge inside its cooldown.
+        /// </summary>
+        /// <param name="current">The timeline since the refused attack started.</param>
+        /// <param name="beforeAttack">The timeline just before the refused attack started.</param>
+        /// <returns>The timeline the client would have without that attack.</returns>
+        internal static CombatTimeline UndoAttack(CombatTimeline current, CombatTimeline beforeAttack)
+        {
+            bool hasDodgedSinceAttack =
+                current.HasDodged
+                && (!beforeAttack.HasDodged || current.LastDodgeStartTick != beforeAttack.LastDodgeStartTick);
+            return hasDodgedSinceAttack
+                ? beforeAttack.WithDodgeStart(current.State, current.LastDodgeStartTick)
+                : beforeAttack;
+        }
+
         private void OnTimeManagerTick()
         {
             using (_tickMarker.Auto())
@@ -113,7 +131,7 @@ namespace ProjectS.Client.Combat
         {
             // Every reason means the same here: the server did not start the attack this client counted.
             _ = reason;
-            _timeline = _timelineBeforeAttack;
+            _timeline = UndoAttack(_timeline, _timelineBeforeAttack);
         }
 
         // The attack rules end the attack's phases and the dodge rules end a dodge, as the server's checks do.

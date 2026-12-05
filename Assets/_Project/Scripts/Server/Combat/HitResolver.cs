@@ -67,16 +67,19 @@ namespace ProjectS.Server.Combat
 
         public int PendingHitCount => _pendingCount;
 
-        /// <summary>Starts resolving hits on every server tick.</summary>
+        /// <summary>
+        /// Starts resolving hits on every server tick, after the tick's movement replicates: a dodge accepted on the
+        /// hit tick is on the target's timeline by then, so its invulnerability covers that tick as the rules count it.
+        /// </summary>
         public void Initialize(TimeManager timeManager)
         {
             _timeManager = timeManager;
-            _timeManager.OnTick += OnTimeManagerTick;
+            _timeManager.OnPostTick += OnTimeManagerPostTick;
         }
 
         public void Dispose()
         {
-            _timeManager.OnTick -= OnTimeManagerTick;
+            _timeManager.OnPostTick -= OnTimeManagerPostTick;
         }
 
         /// <summary>Queues the hit of an accepted attack until its hit tick.</summary>
@@ -140,7 +143,8 @@ namespace ProjectS.Server.Combat
             }
         }
 
-        private void OnTimeManagerTick()
+        // FishNet raises OnPostTick before it advances Tick, so this is still the tick the replicates just ran.
+        private void OnTimeManagerPostTick()
         {
             ResolveDueHits(_timeManager.Tick);
         }
