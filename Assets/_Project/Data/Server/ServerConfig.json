@@ -1,0 +1,10 @@
+{
+  "Network": {
+    "Port": 7770,
+    "MaximumClients": 250,
+    "LatencySimulation": {
+      "IsEnabled": true,
+      "RoundTripMilliseconds": 150
+    }
+  }
+}

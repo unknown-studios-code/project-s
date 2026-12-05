@@ -10,7 +10,8 @@
   "references": [
     "ProjectS.Simulation",
     "ProjectS.Shared",
-    "ProjectS.Client"
+    "ProjectS.Client",
+    "FishNet.Runtime"
   ],
   "versionDefines": [],
   "allowUnsafeCode": false,

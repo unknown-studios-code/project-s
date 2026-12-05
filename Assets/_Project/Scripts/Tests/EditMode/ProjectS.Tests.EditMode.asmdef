@@ -17,8 +17,10 @@
     "ProjectS.Client",
     "ProjectS.Server",
     "ProjectS.Editor",
+    "ProjectS.Client.UI.Debug",
     "UnityEngine.TestRunner",
-    "UnityEditor.TestRunner"
+    "UnityEditor.TestRunner",
+    "FishNet.Runtime"
   ],
   "versionDefines": [],
   "allowUnsafeCode": false,

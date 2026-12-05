@@ -1,0 +1,32 @@
+:root {
+  --network-debug-background: rgba(0, 0, 0, 0.65);
+  --network-debug-text: rgb(230, 230, 230);
+  --network-debug-label: rgb(160, 160, 160);
+  --network-debug-font-size: 14px;
+  --network-debug-spacing: 8px;
+}
+
+.network-debug {
+  position: absolute;
+  top: var(--network-debug-spacing);
+  left: var(--network-debug-spacing);
+  padding: 6px 10px;
+  border-radius: 4px;
+  background-color: var(--network-debug-background);
+}
+
+.network-debug__row {
+  flex-direction: row;
+}
+
+.network-debug__name {
+  min-width: 96px;
+  font-size: var(--network-debug-font-size);
+  color: var(--network-debug-label);
+}
+
+.network-debug__value {
+  font-size: var(--network-debug-font-size);
+  color: var(--network-debug-text);
+  -unity-font-style: bold;
+}

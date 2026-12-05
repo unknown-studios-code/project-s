@@ -10,7 +10,9 @@
     <DefaultPrefabObjectsPath>Assets/_Project/Settings/Networking/NetworkPrefabObjects.asset</DefaultPrefabObjectsPath>
     <SearchScope>1</SearchScope>
     <ExcludedFolders />
-    <IncludedFolders />
+    <IncludedFolders>
+      <string>Assets/_Project/Content*</string>
+    </IncludedFolders>
   </PrefabGenerator>
   <CodeStripping>
     <IsBuilding>false</IsBuilding>
