@@ -11,6 +11,7 @@ using FishNet.Transporting;
 using ProjectS.Server.Characters;
 using ProjectS.Server.Combat;
 using ProjectS.Server.Configuration;
+using ProjectS.Server.Metrics;
 using ProjectS.Server.Networking;
 using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
@@ -22,8 +23,8 @@ namespace ProjectS.Server.Core
 {
     /// <summary>
     /// The dedicated server's composition root: loads the server config, configures the transport and the latency
-    /// simulator, starts the server, loads the arena and creates the server's handlers: movement at start, combat
-    /// (attacks and dodges) once the arena it resolves hits in has loaded.
+    /// simulator, starts the metrics, starts the server, loads the arena and creates the server's handlers: movement
+    /// at start, combat (attacks and dodges) once the arena it resolves hits in has loaded.
     /// </summary>
     public sealed class ServerBootstrap : MonoBehaviour
     {
@@ -43,7 +44,12 @@ namespace ProjectS.Server.Core
         [Tooltip("The arena scene, loaded as a global scene once the server starts. It must be in the build's scenes.")]
         private string _arenaSceneName = "CombatArena";
 
+        [SerializeField]
+        [Tooltip("The TransportManager's intermediate layer on this object, which counts the server's traffic.")]
+        private ServerTrafficCounter _trafficCounter;
+
         private ServerConfig _config;
+        private ServerMetrics _metrics;
         private bool _hasStarted;
         private MovementRules _movementRules;
         private DodgeRules _dodgeRules;
@@ -74,6 +80,7 @@ namespace ProjectS.Server.Core
             }
 
             ConfigureTransport(_config.Network);
+            _metrics = new ServerMetrics(_config.Metrics, _networkManager, _trafficCounter);
             _dodgeRules = new DodgeRules(_config.Combat.Dodge.ToDefinition(_networkManager.TimeManager.TickRate));
             CreateMovementHandlers(_config.Movement);
             CreatePredictionSettingsSender();
@@ -90,6 +97,8 @@ namespace ProjectS.Server.Core
             _hitResolver = null;
             _characterRespawner?.Dispose();
             _characterRespawner = null;
+            _metrics?.Dispose();
+            _metrics = null;
         }
 
         private void ConfigureTransport(NetworkConfig network)
@@ -114,7 +123,7 @@ namespace ProjectS.Server.Core
                 _movementRules,
                 (float)_networkManager.TimeManager.TickDelta,
                 _dodgeRules,
-                new ConsoleRejectionLogger()
+                _metrics.RejectionLogger
             );
         }
 
@@ -212,6 +221,7 @@ namespace ProjectS.Server.Core
                 capacity
             );
             _hitResolver.Initialize(timeManager);
+            _metrics.TrackHits(_hitResolver);
             _characterRespawner.Initialize(timeManager);
 
             // The limit is per second, so its window is one second of ticks.
@@ -228,14 +238,14 @@ namespace ProjectS.Server.Core
                 rateLimiter,
                 _hitResolver,
                 TickDuration.FromMilliseconds(combat.MaximumRewindMilliseconds, ticksPerSecond),
-                new ConsoleRejectionLogger()
+                _metrics.RejectionLogger
             );
             var dodgeValidator = new DodgeValidator(
                 attackRules,
                 _dodgeRules,
                 combatants,
                 _hitResolver,
-                new ConsoleRejectionLogger()
+                _metrics.RejectionLogger
             );
             return (attackHandler, dodgeValidator);
         }

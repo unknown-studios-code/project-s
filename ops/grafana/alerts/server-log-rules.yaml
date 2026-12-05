@@ -1,0 +1,17 @@
+# Alert rules on the Project S server's log lines in Loki, in the Prometheus rule-file format with LogQL expressions.
+# Import them into Grafana Cloud as Grafana-managed rules with the stack's Loki data source (ops/grafana/README.md,
+# "Alert rules"). Alloy labels a line level="error" when it mentions an error, an exception or a fatal failure.
+groups:
+  - name: project-s-server-logs
+    interval: 1m
+    rules:
+      # PLACEHOLDER: 10 error lines in 5 minutes until PJST-47's load test shows how many a healthy server writes.
+      - alert: ProjectSServerErrorLines
+        expr: sum by (host) (count_over_time({service="project-s-server", level="error"}[5m])) > 10
+        for: 0m
+        labels:
+          service: project-s-server
+          severity: warning
+        annotations:
+          summary: "Error lines in the server log on {{ $labels.host }}"
+          description: "The dedicated server wrote {{ $value }} error lines in the last 5 minutes."

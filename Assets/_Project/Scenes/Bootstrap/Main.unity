@@ -547,6 +547,7 @@ GameObject:
   - component: {fileID: 349786890}
   - component: {fileID: 349786889}
   - component: {fileID: 349786888}
+  - component: {fileID: 349786891}
   m_Layer: 0
   m_Name: ServerBootstrap
   m_TagString: Untagged
@@ -578,6 +579,7 @@ MonoBehaviour:
   _networkManager: {fileID: 1885652108}
   _characterPrefab: {fileID: 996996015432662571, guid: 89238cb51ae3e254ca5bc7fd326d7f1a, type: 3}
   _arenaSceneName: CombatArena
+  _trafficCounter: {fileID: 349786891}
 --- !u!4 &349786890
 Transform:
   m_ObjectHideFlags: 0
@@ -593,6 +595,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &349786891
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 349786887}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c88c24e2366bf34087bd20420619717, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectS.Server::ProjectS.Server.Metrics.ServerTrafficCounter
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -1177,7 +1191,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: FishNet.Runtime::FishNet.Managing.Transporting.TransportManager
   Transport: {fileID: 1885652116}
   _maximumClientPacketSize: 20480
-  _intermediateLayer: {fileID: 0}
+  _intermediateLayer: {fileID: 349786891}
   _latencySimulator:
     _enabled: 0
     _simulateHost: 1

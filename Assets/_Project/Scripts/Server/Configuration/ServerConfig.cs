@@ -14,5 +14,7 @@ namespace ProjectS.Server.Configuration
         public MovementConfig Movement;
 
         public CombatConfig Combat;
+
+        public MetricsConfig Metrics;
     }
 }

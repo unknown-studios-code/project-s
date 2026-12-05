@@ -1,0 +1,126 @@
+// Grafana Alloy for the host that runs a Project S dedicated server (inside WSL2 on a developer machine).
+//
+// Scrapes the server's /metrics endpoint, the host's CPU, memory and network, and the CPU and memory of the server
+// and bot processes, tails the server log, and pushes everything to Grafana Cloud. Every URL, user and token comes
+// from an environment variable listed in ops/grafana/README.md; none is written here. Start it with:
+//
+//   npm run ops:alloy
+//
+// Labels stay few and static: host and environment on everything, job on metrics, service and level on logs.
+// No label names a character, an account, a connection or a process ID.
+
+// The dedicated server's own metrics (ServerMetricsEndpoint, Metrics.Port in ServerConfig.json).
+prometheus.scrape "project_s_server" {
+  targets         = [{"__address__" = "127.0.0.1:9464"}]
+  job_name        = "project-s-server"
+  scrape_interval = "5s"
+  scrape_timeout  = "4s"
+  forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+// Host CPU, memory and network. The server does not measure these itself.
+prometheus.exporter.unix "host" {
+  set_collectors = ["cpu", "meminfo", "netdev", "loadavg", "filesystem"]
+}
+
+prometheus.scrape "host" {
+  targets         = prometheus.exporter.unix.host.targets
+  job_name        = "node"
+  scrape_interval = "15s"
+  scrape_timeout  = "10s"
+  forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+// CPU and resident memory of the server and of the bots, one group each. Processes are matched on the executable's
+// file name (exe), since Linux cuts the process name (comm) to 15 characters. The load-test launcher names the
+// players project-s-server.x86_64 and project-s-bot.x86_64.
+prometheus.exporter.process "project_s" {
+  track_threads = false
+  gather_smaps  = false
+
+  matcher {
+    name = "project-s-server"
+    exe  = ["project-s-server.x86_64"]
+  }
+
+  matcher {
+    name = "project-s-bot"
+    exe  = ["project-s-bot.x86_64"]
+  }
+}
+
+prometheus.scrape "processes" {
+  targets         = prometheus.exporter.process.project_s.targets
+  job_name        = "process"
+  scrape_interval = "15s"
+  scrape_timeout  = "10s"
+  forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.remote_write "grafana_cloud" {
+  external_labels = {
+    host        = coalesce(sys.env("PROJECT_S_HOST"), constants.hostname),
+    environment = coalesce(sys.env("PROJECT_S_ENVIRONMENT"), "load-test"),
+  }
+
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_PROMETHEUS_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_PROMETHEUS_USER")
+      password = sys.env("GRAFANA_CLOUD_API_TOKEN")
+    }
+  }
+}
+
+// The server log the load-test launcher writes with -logFile. npm run ops:alloy sets PROJECT_S_SERVER_LOG to its
+// absolute path; the fallback is relative to the folder Alloy runs in.
+loki.source.file "server_log" {
+  targets = [{
+    "__path__" = coalesce(sys.env("PROJECT_S_SERVER_LOG"), "Logs/load-test/server.log"),
+    "service"  = "project-s-server",
+  }]
+  forward_to    = [loki.process.server_log.receiver]
+  tail_from_end = true
+}
+
+// Unity writes no severity on a log line, so a line that mentions an error, an exception or a fatal failure is
+// labelled level="error" and every other line level="info". The file path label is dropped to keep labels static.
+loki.process "server_log" {
+  forward_to = [loki.write.grafana_cloud.receiver]
+
+  stage.regex {
+    expression = "(?i)(?P<error>error|exception|fatal)"
+  }
+
+  stage.template {
+    source   = "level"
+    template = "{{ if .error }}error{{ else }}info{{ end }}"
+  }
+
+  stage.labels {
+    values = {
+      level = "",
+    }
+  }
+
+  stage.label_drop {
+    values = ["filename"]
+  }
+}
+
+loki.write "grafana_cloud" {
+  external_labels = {
+    host        = coalesce(sys.env("PROJECT_S_HOST"), constants.hostname),
+    environment = coalesce(sys.env("PROJECT_S_ENVIRONMENT"), "load-test"),
+  }
+
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_LOKI_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_LOKI_USER")
+      password = sys.env("GRAFANA_CLOUD_API_TOKEN")
+    }
+  }
+}
