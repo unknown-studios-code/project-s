@@ -102,6 +102,36 @@ function Start-HiddenWslCommand {
     Start-Process -FilePath 'wsl.exe' -ArgumentList ($arguments -join ' ') -WindowStyle Hidden | Out-Null
 }
 
+# Why taskset in the distribution refuses a CPU list such as 0-1 or 2-11, or '' when it accepts the list.
+function Test-CpuList {
+    param([string]$Distribution, [string]$CpuList)
+
+    $answer = & wsl.exe -d $Distribution --exec taskset -c $CpuList true 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        return ''
+    }
+
+    return "taskset in $Distribution refused the CPU list '$CpuList' ($answer). Use CPUs from 0 to nproc - 1, such as 0-1 or 2-11."
+}
+
+# The command behind a taskset prefix that pins it, and every process it starts, to a CPU list such as 0-1 or 2-11;
+# the command unchanged when the list is empty. The list is checked first, so a wrong one fails here rather than in a
+# hidden console.
+function Add-CpuAffinity {
+    param([string]$Distribution, [string]$CpuList, [string[]]$Command)
+
+    if (-not $CpuList) {
+        return $Command
+    }
+
+    $problem = Test-CpuList $Distribution $CpuList
+    if ($problem) {
+        throw $problem
+    }
+
+    return @('taskset', '-c', $CpuList) + $Command
+}
+
 # The process IDs a pid file lists, one per line, first on the line.
 function Read-ProcessIdFile {
     param([string]$Path)

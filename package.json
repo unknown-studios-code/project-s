@@ -61,6 +61,7 @@
     "format:prettier": "prettier --write \"**/*.{json,md,mdc,yml,yaml}\" --ignore-path .formatterignore",
     "load-test:bots": "pwsh -NoProfile -File scripts/load-test/start-bots.ps1",
     "load-test:server": "pwsh -NoProfile -File scripts/load-test/start-server.ps1",
+    "load-test:steps": "pwsh -NoProfile -File scripts/load-test/run-load-steps.ps1",
     "load-test:stop": "pwsh -NoProfile -File scripts/load-test/stop-bots.ps1 && pwsh -NoProfile -File scripts/load-test/stop-server.ps1",
     "ops:alloy": "pwsh -NoProfile -File scripts/load-test/start-alloy.ps1",
     "prepare": "husky && dotnet tool restore",
