@@ -3,10 +3,12 @@
 #   npm run load-test:server
 #   npm run load-test:server -- -Distribution Ubuntu-24.04
 #   npm run load-test:server -- -BuildFolder Build/LinuxServer -ConfigPath Assets/_Project/Data/Server/ServerConfig.json
+#   npm run load-test:server -- -Cores 0-1
 #
 # Build the LinuxServer profile into Build/LinuxServer/ first. The server runs headless and reads the
 # ServerConfig.json the build step copied next to it, or -ConfigPath. Its log goes to Logs/load-test/server.log, the
 # file the metrics agent tails, and its process ID to Logs/load-test/server.pid; npm run load-test:stop stops it.
+# -Cores pins the server to a CPU list of the distribution (taskset -c).
 # Exits 0 once the server process has started, or when one already runs.
 
 [CmdletBinding()]
@@ -14,6 +16,8 @@ param(
     [string]$BuildFolder = 'Build/LinuxServer',
 
     [string]$ConfigPath = '',
+
+    [string]$Cores = '',
 
     [string]$Distribution = ''
 )
@@ -49,7 +53,7 @@ if ($ConfigPath) {
     $command += @('-serverConfig', (ConvertTo-WslPath $Distribution (Resolve-ProjectPath $ConfigPath)))
 }
 
-Start-HiddenWslCommand $Distribution $command
+Start-HiddenWslCommand $Distribution (Add-CpuAffinity $Distribution $Cores $command)
 
 $deadline = (Get-Date).AddSeconds($StartTimeoutSeconds)
 while ((Get-Date) -lt $deadline) {
