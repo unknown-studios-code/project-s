@@ -12,5 +12,7 @@ namespace ProjectS.Server.Configuration
         public NetworkConfig Network;
 
         public MovementConfig Movement;
+
+        public CombatConfig Combat;
     }
 }

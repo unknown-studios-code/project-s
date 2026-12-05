@@ -1,16 +1,20 @@
 // FishNet's namespace for scene loading is spelled this way.
-// cspell:words Scened
+// cspell:words Scened Respawner
 using System;
 using System.Collections.Generic;
 using FishNet.Managing;
 using FishNet.Managing.Scened;
+using FishNet.Managing.Timing;
 using FishNet.Managing.Transporting;
 using FishNet.Object;
 using FishNet.Transporting;
 using ProjectS.Server.Characters;
+using ProjectS.Server.Combat;
 using ProjectS.Server.Configuration;
 using ProjectS.Server.Networking;
 using ProjectS.Simulation.Characters;
+using ProjectS.Simulation.Combat;
+using ProjectS.Simulation.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -18,7 +22,8 @@ namespace ProjectS.Server.Core
 {
     /// <summary>
     /// The dedicated server's composition root: loads the server config, configures the transport and the latency
-    /// simulator, starts the server, loads the arena and creates the server's handlers.
+    /// simulator, starts the server, loads the arena and creates the server's handlers: movement at start, combat once
+    /// the arena it resolves hits in has loaded.
     /// </summary>
     public sealed class ServerBootstrap : MonoBehaviour
     {
@@ -43,6 +48,8 @@ namespace ProjectS.Server.Core
         private MovementRules _movementRules;
         private MovementValidator _movementValidator;
         private PredictionSettingsSender _predictionSettingsSender;
+        private HitResolver _hitResolver;
+        private CharacterRespawner _characterRespawner;
         private CharacterSpawner _characterSpawner;
 
         private void OnEnable()
@@ -67,6 +74,7 @@ namespace ProjectS.Server.Core
 
             ConfigureTransport(_config.Network);
             CreateMovementHandlers(_config.Movement);
+            CreatePredictionSettingsSender();
             _networkManager.ServerManager.StartConnection();
         }
 
@@ -76,6 +84,10 @@ namespace ProjectS.Server.Core
             _networkManager.SceneManager.OnLoadEnd -= OnSceneLoadEnd;
             _characterSpawner?.Dispose();
             _characterSpawner = null;
+            _hitResolver?.Dispose();
+            _hitResolver = null;
+            _characterRespawner?.Dispose();
+            _characterRespawner = null;
         }
 
         private void ConfigureTransport(NetworkConfig network)
@@ -101,7 +113,16 @@ namespace ProjectS.Server.Core
                 (float)_networkManager.TimeManager.TickDelta,
                 new ConsoleRejectionLogger()
             );
-            _predictionSettingsSender = new PredictionSettingsSender(_networkManager.ServerManager, settings);
+        }
+
+        private void CreatePredictionSettingsSender()
+        {
+            AttackTimings attackTimings = _config.Combat.BasicAttack.ToTimings(_networkManager.TimeManager.TickRate);
+            _predictionSettingsSender = new PredictionSettingsSender(
+                _networkManager.ServerManager,
+                _config.Movement.ToSettings(),
+                attackTimings
+            );
         }
 
         private void OnLocalServerConnectionState(ServerConnectionStateArgs args)
@@ -140,6 +161,8 @@ namespace ProjectS.Server.Core
 
             _networkManager.CacheObjects(_characterPrefab, _config.Network.MaximumClients, asServer: true);
             var spawnPointRotation = new SpawnPointRotation(spawnPoints.GetPoses());
+            var arenaCharacters = new ArenaCharacters(_config.Network.MaximumClients);
+            AttackHandler attackHandler = CreateCombatHandlers(arena, spawnPointRotation, arenaCharacters);
             _characterSpawner = new CharacterSpawner(
                 _networkManager,
                 _characterPrefab,
@@ -147,7 +170,46 @@ namespace ProjectS.Server.Core
                 arena,
                 _predictionSettingsSender,
                 _movementValidator,
-                _movementRules
+                _movementRules,
+                attackHandler,
+                arenaCharacters,
+                _config.Combat.MaximumHealth
+            );
+        }
+
+        private AttackHandler CreateCombatHandlers(
+            Scene arena,
+            SpawnPointRotation spawnPoints,
+            ArenaCharacters characters
+        )
+        {
+            CombatConfig combat = _config.Combat;
+            int capacity = _config.Network.MaximumClients;
+            TimeManager timeManager = _networkManager.TimeManager;
+            int ticksPerSecond = timeManager.TickRate;
+            AttackDefinition basicAttack = combat.BasicAttack.ToDefinition(ticksPerSecond);
+            var combatants = new CombatTimelineRegistry(capacity);
+
+            uint respawnTicks = TickDuration.FromMilliseconds(combat.RespawnMilliseconds, ticksPerSecond);
+            _characterRespawner = new CharacterRespawner(characters, spawnPoints, respawnTicks, capacity);
+            var hitValidator = new RollbackHitValidator(_networkManager, arena, characters, basicAttack, capacity);
+            _hitResolver = new HitResolver(combatants, hitValidator, _characterRespawner, basicAttack, capacity);
+            _hitResolver.Initialize(timeManager);
+            _characterRespawner.Initialize(timeManager);
+
+            // The limit is per second, so its window is one second of ticks.
+            var rateLimiter = new RequestRateLimiter(
+                combat.MaximumAttackRequestsPerSecond,
+                (uint)ticksPerSecond,
+                capacity
+            );
+            return new AttackHandler(
+                new AttackRules(basicAttack.Timings),
+                combatants,
+                rateLimiter,
+                _hitResolver,
+                TickDuration.FromMilliseconds(combat.MaximumRewindMilliseconds, ticksPerSecond),
+                new ConsoleRejectionLogger()
             );
         }
 

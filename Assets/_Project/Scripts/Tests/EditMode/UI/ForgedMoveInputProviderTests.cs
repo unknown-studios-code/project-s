@@ -53,6 +53,11 @@ namespace ProjectS.Tests.EditMode.UI
             {
                 return _realRequest;
             }
+
+            public bool TryConsumeAttackPress()
+            {
+                return false;
+            }
         }
     }
 }

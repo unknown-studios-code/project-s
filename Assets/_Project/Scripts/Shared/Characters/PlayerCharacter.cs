@@ -1,4 +1,5 @@
 using FishNet.Object;
+using ProjectS.Shared.Combat;
 using ProjectS.Simulation.Characters;
 using UnityEngine;
 
@@ -15,8 +16,25 @@ namespace ProjectS.Shared.Characters
         [Tooltip("The CharacterMovement on this character, which the server binds with the character.")]
         private CharacterMovement _movement;
 
+        [SerializeField]
+        [Tooltip("The CharacterCombat on this character, which the server binds with the character.")]
+        private CharacterCombat _combat;
+
+        [SerializeField]
+        [Tooltip("The CharacterHealth on this character, which the server binds with the character.")]
+        private CharacterHealth _health;
+
         /// <summary>Gets the character's ID. Set on the server only; clients do not receive it yet.</summary>
         public CharacterId Id { get; private set; }
+
+        /// <summary>Gets the character's movement.</summary>
+        public CharacterMovement Movement => _movement;
+
+        /// <summary>Gets the character's attacks.</summary>
+        public CharacterCombat Combat => _combat;
+
+        /// <summary>Gets the character's health.</summary>
+        public CharacterHealth Health => _health;
 
         /// <summary>Gives the character its server-side identity and handlers before the server spawns it.</summary>
         /// <param name="id">The ID the server allocated for this character.</param>
@@ -31,6 +49,25 @@ namespace ProjectS.Shared.Characters
         {
             Id = id;
             _movement.BindServer(id, movementValidator, movementRules);
+        }
+
+        /// <summary>Gives the character, after <see cref="Bind"/> and before the spawn, its combat handler and health.</summary>
+        /// <param name="attackHandler">The server's decision on each attack request.</param>
+        /// <param name="maximumHealth">The health the character has at spawn and at respawn, in hit points. Positive.</param>
+        [Server(UseIsStarted = true)]
+        public void BindCombat(IAttackHandler attackHandler, int maximumHealth)
+        {
+            _combat.BindServer(Id, attackHandler);
+            _health.BindServer(maximumHealth);
+        }
+
+        /// <summary>Brings a dead character back at a spawn point with full health.</summary>
+        /// <param name="spawnPoint">Where the character appears and which way it faces.</param>
+        [Server]
+        public void Respawn(Pose spawnPoint)
+        {
+            _movement.Teleport(spawnPoint);
+            _health.RestoreFullHealth();
         }
 
         /// <inheritdoc/>

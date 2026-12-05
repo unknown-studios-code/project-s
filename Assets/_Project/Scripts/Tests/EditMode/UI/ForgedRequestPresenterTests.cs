@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using ProjectS.Client.UI.Debug;
+using ProjectS.Shared.Combat;
 
 namespace ProjectS.Tests.EditMode.UI
 {
@@ -38,6 +39,42 @@ namespace ProjectS.Tests.EditMode.UI
                 view.Status,
                 Does.StartWith("No owned character"),
                 "A click before the character spawns must say why nothing was sent."
+            );
+        }
+
+        [Test]
+        public void ShowForgedAttackSent_FutureTick_NamesTheTickAndTheExpectedRejection()
+        {
+            // GIVEN
+            var view = new FakeForgedRequestView();
+            var presenter = new ForgedRequestPresenter(view);
+
+            // WHEN
+            presenter.ShowForgedAttackSent(900, AttackRejectionReason.TickInFuture);
+
+            // THEN
+            Assert.That(
+                view.Status,
+                Does.Contain("tick 900").And.Contain("TickInFuture"),
+                "The developer finds the rejection in the server log by its tick and the reason it should show."
+            );
+        }
+
+        [Test]
+        public void ShowCooldownAttackQueued_AttackTick_NamesTheTickOfTheRealAttack()
+        {
+            // GIVEN
+            var view = new FakeForgedRequestView();
+            var presenter = new ForgedRequestPresenter(view);
+
+            // WHEN
+            presenter.ShowCooldownAttackQueued(900);
+
+            // THEN
+            Assert.That(
+                view.Status,
+                Does.Contain("tick 900"),
+                "The panel names the tick of the real attack whose cooldown the forged one falls into."
             );
         }
 

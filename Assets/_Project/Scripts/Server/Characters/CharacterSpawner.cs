@@ -4,6 +4,7 @@ using FishNet.Connection;
 using FishNet.Managing;
 using FishNet.Object;
 using FishNet.Transporting;
+using ProjectS.Server.Combat;
 using ProjectS.Server.Networking;
 using ProjectS.Shared.Characters;
 using ProjectS.Simulation.Characters;
@@ -15,6 +16,7 @@ namespace ProjectS.Server.Characters
     /// <summary>
     /// Gives each player a character from FishNet's pool once the player has loaded the arena, after sending the
     /// player the settings its prediction needs, and returns the character to the pool when the player disconnects.
+    /// A spawned character is in the arena's registries, for its movement, its attacks and its respawn, until then.
     /// </summary>
     internal sealed class CharacterSpawner : IDisposable
     {
@@ -25,6 +27,9 @@ namespace ProjectS.Server.Characters
         private readonly PredictionSettingsSender _predictionSettings;
         private readonly IMovementValidator _movementValidator;
         private readonly MovementRules _movementRules;
+        private readonly AttackHandler _attackHandler;
+        private readonly ArenaCharacters _arenaCharacters;
+        private readonly int _maximumHealth;
         private readonly CharacterIdAllocator _characterIds = new();
         private readonly Dictionary<int, PlayerCharacter> _charactersByConnection = new();
 
@@ -35,7 +40,10 @@ namespace ProjectS.Server.Characters
             Scene arenaScene,
             PredictionSettingsSender predictionSettings,
             IMovementValidator movementValidator,
-            MovementRules movementRules
+            MovementRules movementRules,
+            AttackHandler attackHandler,
+            ArenaCharacters arenaCharacters,
+            int maximumHealth
         )
         {
             _networkManager = networkManager;
@@ -45,6 +53,9 @@ namespace ProjectS.Server.Characters
             _predictionSettings = predictionSettings;
             _movementValidator = movementValidator;
             _movementRules = movementRules;
+            _attackHandler = attackHandler;
+            _arenaCharacters = arenaCharacters;
+            _maximumHealth = maximumHealth;
 
             _networkManager.SceneManager.OnClientLoadedStartScenes += OnSceneManagerClientLoadedStartScenes;
             _networkManager.ServerManager.OnRemoteConnectionState += OnServerManagerRemoteConnectionState;
@@ -78,6 +89,9 @@ namespace ProjectS.Server.Characters
 
             PlayerCharacter character = instance.GetComponent<PlayerCharacter>();
             character.Bind(_characterIds.Allocate(), _movementValidator, _movementRules);
+            character.BindCombat(_attackHandler, _maximumHealth);
+            _attackHandler.Add(character.Id, character.Health);
+            _arenaCharacters.Add(character);
             _networkManager.ServerManager.Spawn(instance, connection, _arenaScene);
             _charactersByConnection.Add(connection.ClientId, character);
         }
@@ -92,6 +106,9 @@ namespace ProjectS.Server.Characters
                 && _charactersByConnection.Remove(connection.ClientId, out PlayerCharacter character)
             )
             {
+                // The ID is cleared when the character stops on the server, so the registries forget it first.
+                _attackHandler.Remove(character.Id);
+                _arenaCharacters.Remove(character.Id);
                 _networkManager.ServerManager.Despawn(character.NetworkObject, DespawnType.Pool);
             }
         }

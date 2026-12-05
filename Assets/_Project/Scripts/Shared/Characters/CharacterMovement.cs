@@ -1,6 +1,7 @@
 using FishNet.Object;
 using FishNet.Object.Prediction;
 using FishNet.Transporting;
+using ProjectS.Shared.Combat;
 using ProjectS.Simulation.Characters;
 using Unity.Profiling;
 using UnityEngine;
@@ -18,6 +19,7 @@ namespace ProjectS.Shared.Characters
     /// The server binds the character with <see cref="BindServer"/> before it spawns. On a client the character
     /// moves once <see cref="SetMovementRules"/> has given it the server's settings, and its owner sends input once
     /// <see cref="SetInputProvider"/> has given it a source; until then the owner sends a request that holds still.
+    /// A dead character holds still: its owner sends no input and the server ignores what arrives, without logging it.
     /// </remarks>
     public class CharacterMovement : NetworkBehaviour
     {
@@ -30,6 +32,10 @@ namespace ProjectS.Shared.Characters
         [SerializeField]
         [Tooltip("The child that shows the character; its NetworkTickSmoother smooths it between ticks.")]
         private Transform _graphic;
+
+        [SerializeField]
+        [Tooltip("The CharacterHealth on this character; a dead character does not move.")]
+        private CharacterHealth _health;
 
         private MovementRules? _rules;
         private ICharacterInputProvider _inputProvider;
@@ -100,6 +106,17 @@ namespace ProjectS.Shared.Characters
         }
 
         /// <summary>
+        /// Moves the character to a pose at once, as a respawn does. The reconcile of the next tick carries the new
+        /// pose to the owner, which corrects to it.
+        /// </summary>
+        /// <param name="pose">The position and rotation to take.</param>
+        [Server]
+        public void Teleport(Pose pose)
+        {
+            SetPose(pose.position, pose.rotation);
+        }
+
+        /// <summary>
         /// Sends the character's state at the end of the tick: from the server, the state owners correct to; on a
         /// client, the local copy FishNet uses when a server state is lost.
         /// </summary>
@@ -122,8 +139,8 @@ namespace ProjectS.Shared.Characters
                 return default;
             }
 
-            bool isReady = _inputProvider != null && _rules.HasValue;
-            return isReady ? _inputProvider.GetMoveRequest() : new MoveRequest(0, 0, GetCurrentYaw());
+            bool canMove = _inputProvider != null && _rules.HasValue && !_health.IsDead;
+            return canMove ? _inputProvider.GetMoveRequest() : new MoveRequest(0, 0, GetCurrentYaw());
         }
 
         [Replicate]
@@ -151,6 +168,12 @@ namespace ProjectS.Shared.Characters
             if (!IsServerInitialized)
             {
                 Apply(request);
+                return;
+            }
+
+            // Dead is a state the server knows, not a forged request, so the input is dropped without a log line.
+            if (_health.IsDead)
+            {
                 return;
             }
 

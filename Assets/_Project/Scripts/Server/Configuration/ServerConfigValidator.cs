@@ -31,10 +31,25 @@ namespace ProjectS.Server.Configuration
         private const string ToleranceKey =
             nameof(ServerConfig.Movement) + "." + nameof(MovementConfig.DisplacementToleranceRatio);
 
+        // The RollbackManager keeps 1.25 s of collider history and rewinds its interpolation ticks on top of the view,
+        // so the view itself stays within a second.
+        private const int MaximumRewindLimitMilliseconds = 1000;
+
+        private const string CombatKey = nameof(ServerConfig.Combat) + ".";
+
+        private const string BasicAttackKey = CombatKey + nameof(CombatConfig.BasicAttack) + ".";
+
+        private const string GreaterThanZero = "greater than 0";
+
+        private const string AtLeastOne = "at least 1";
+
         public static void Validate(ServerConfig config, ICollection<string> errors)
         {
             ValidateNetwork(config.Network, errors);
             ValidateMovement(config.Movement, errors);
+            ValidateCombat(config.Combat, errors);
+            ValidateBasicAttackTimings(config.Combat.BasicAttack, errors);
+            ValidateBasicAttackHits(config.Combat.BasicAttack, errors);
         }
 
         private static void ValidateNetwork(NetworkConfig network, ICollection<string> errors)
@@ -66,6 +81,106 @@ namespace ProjectS.Server.Configuration
             if (movement.DisplacementToleranceRatio < MovementSettings.MinimumDisplacementToleranceRatio)
             {
                 errors.Add(OutOfRange(ToleranceKey, movement.DisplacementToleranceRatio, "at least 1"));
+            }
+        }
+
+        private static void ValidateCombat(CombatConfig combat, ICollection<string> errors)
+        {
+            if (combat.MaximumHealth < 1)
+            {
+                errors.Add(
+                    OutOfRange(CombatKey + nameof(CombatConfig.MaximumHealth), combat.MaximumHealth, AtLeastOne)
+                );
+            }
+
+            if (combat.MaximumRewindMilliseconds is < 1 or > MaximumRewindLimitMilliseconds)
+            {
+                string key = CombatKey + nameof(CombatConfig.MaximumRewindMilliseconds);
+                errors.Add(OutOfRange(key, combat.MaximumRewindMilliseconds, "between 1 and 1000"));
+            }
+
+            if (combat.MaximumAttackRequestsPerSecond < 1)
+            {
+                string key = CombatKey + nameof(CombatConfig.MaximumAttackRequestsPerSecond);
+                errors.Add(OutOfRange(key, combat.MaximumAttackRequestsPerSecond, AtLeastOne));
+            }
+
+            if (combat.RespawnMilliseconds <= 0)
+            {
+                string key = CombatKey + nameof(CombatConfig.RespawnMilliseconds);
+                errors.Add(OutOfRange(key, combat.RespawnMilliseconds, GreaterThanZero));
+            }
+        }
+
+        private static void ValidateBasicAttackTimings(BasicAttackConfig attack, ICollection<string> errors)
+        {
+            AddIfNotPositive(
+                BasicAttackKey + nameof(BasicAttackConfig.WindupMilliseconds),
+                attack.WindupMilliseconds,
+                errors
+            );
+            AddIfNotPositive(
+                BasicAttackKey + nameof(BasicAttackConfig.ActiveMilliseconds),
+                attack.ActiveMilliseconds,
+                errors
+            );
+            AddIfNotPositive(
+                BasicAttackKey + nameof(BasicAttackConfig.RecoveryMilliseconds),
+                attack.RecoveryMilliseconds,
+                errors
+            );
+
+            // A cooldown shorter than the swing would never apply, since the state check refuses an attack until
+            // recovery ends, so such a value is a mistake in the file.
+            long swingMilliseconds =
+                (long)attack.WindupMilliseconds + attack.ActiveMilliseconds + attack.RecoveryMilliseconds;
+            if (attack.CooldownMilliseconds < swingMilliseconds)
+            {
+                string key = BasicAttackKey + nameof(BasicAttackConfig.CooldownMilliseconds);
+                string allowed = FormattableString.Invariant(
+                    $"at least {swingMilliseconds}, the windup, active and recovery together"
+                );
+                errors.Add(OutOfRange(key, attack.CooldownMilliseconds, allowed));
+            }
+        }
+
+        private static void ValidateBasicAttackHits(BasicAttackConfig attack, ICollection<string> errors)
+        {
+            if (attack.Damage < 1)
+            {
+                errors.Add(OutOfRange(BasicAttackKey + nameof(BasicAttackConfig.Damage), attack.Damage, AtLeastOne));
+            }
+
+            if (attack.ReachMeters < 0f)
+            {
+                string key = BasicAttackKey + nameof(BasicAttackConfig.ReachMeters);
+                errors.Add(OutOfRange(key, attack.ReachMeters, "0 or more"));
+            }
+
+            if (attack.RadiusMeters <= 0f)
+            {
+                string key = BasicAttackKey + nameof(BasicAttackConfig.RadiusMeters);
+                errors.Add(OutOfRange(key, attack.RadiusMeters, GreaterThanZero));
+            }
+
+            if (attack.HeightMeters <= 0f)
+            {
+                string key = BasicAttackKey + nameof(BasicAttackConfig.HeightMeters);
+                errors.Add(OutOfRange(key, attack.HeightMeters, GreaterThanZero));
+            }
+
+            if (attack.MaximumTargets < 1)
+            {
+                string key = BasicAttackKey + nameof(BasicAttackConfig.MaximumTargets);
+                errors.Add(OutOfRange(key, attack.MaximumTargets, AtLeastOne));
+            }
+        }
+
+        private static void AddIfNotPositive(string key, int value, ICollection<string> errors)
+        {
+            if (value <= 0)
+            {
+                errors.Add(OutOfRange(key, value, GreaterThanZero));
             }
         }
 
