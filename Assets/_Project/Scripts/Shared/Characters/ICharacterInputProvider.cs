@@ -2,7 +2,8 @@ namespace ProjectS.Shared.Characters
 {
     /// <summary>
     /// Where a character's owner gets what it wants to do each tick: the local player's devices, or a bot.
-    /// <see cref="CharacterMovement"/> asks it once per tick, and only while it is the character's owner.
+    /// <see cref="CharacterMovement"/> asks it for movement once per tick, and the owner's attack controller asks it
+    /// for the attack press once per tick, both only while it is the character's owner.
     /// </summary>
     public interface ICharacterInputProvider
     {
@@ -12,5 +13,12 @@ namespace ProjectS.Shared.Characters
         /// speed. Zero direction holds the character in place; the yaw is always applied.
         /// </returns>
         public MoveRequest GetMoveRequest();
+
+        /// <summary>Takes the attack press made since the previous call, if there was one.</summary>
+        /// <returns>
+        /// True when at least one press happened since the previous call; the press is then used up, so the next
+        /// call returns false until the player presses again.
+        /// </returns>
+        public bool TryConsumeAttackPress();
     }
 }

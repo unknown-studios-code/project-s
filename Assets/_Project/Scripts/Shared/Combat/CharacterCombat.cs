@@ -1,0 +1,141 @@
+using System;
+using FishNet.Connection;
+using FishNet.Managing.Timing;
+using FishNet.Object;
+using ProjectS.Shared.Characters;
+using ProjectS.Simulation.Combat;
+
+namespace ProjectS.Shared.Combat
+{
+    /// <summary>
+    /// A character's attacks on the network. The owner plays its swing at once and sends an
+    /// <see cref="AttackRequest"/>; the server decides through the <see cref="IAttackHandler"/> it bound, then tells
+    /// the other observers the attack started, or tells the owner why it was refused. The outcome of the hit is not
+    /// predicted: other players see it through <see cref="CharacterHealth"/>.
+    /// </summary>
+    /// <remarks>
+    /// The server binds the character with <see cref="BindServer"/> before it spawns. On a client,
+    /// <see cref="SetAttackRules"/> gives it the timings the server sent, which the presentation follows.
+    /// </remarks>
+    public class CharacterCombat : NetworkBehaviour
+    {
+        private IAttackHandler _attackHandler;
+        private CharacterId _characterId;
+
+        /// <summary>
+        /// Raised on a client when an attack starts: on the owner as soon as it sends the request, and on every other
+        /// observer when the server accepts it. The payload is the aim yaw, as <see cref="AttackRequest.AimYaw"/>.
+        /// </summary>
+        public event Action<ushort> AttackStarted;
+
+        /// <summary>Raised on the owner when the server refuses one of its attack requests, with the reason.</summary>
+        public event Action<AttackRejectionReason> AttackRejected;
+
+        /// <summary>
+        /// Gets the attack rules a client presents swings with, built from the timings the server sent; null on the
+        /// server and until the settings arrive.
+        /// </summary>
+        public AttackRules? Rules { get; private set; }
+
+        /// <inheritdoc/>
+        public override void OnStopServer()
+        {
+            // The pool hands this object to the next player, who must not inherit this character's server binding.
+            _attackHandler = null;
+            _characterId = default;
+        }
+
+        /// <inheritdoc/>
+        public override void OnStopClient()
+        {
+            // The pool hands this object to the next character, which the client binds again when it spawns.
+            Rules = null;
+        }
+
+        /// <summary>Gives the character, before the server spawns it, what decides its attack requests.</summary>
+        /// <param name="id">The character's ID, named in every rejection the handler logs.</param>
+        /// <param name="attackHandler">The server's decision on each attack request.</param>
+        [Server(UseIsStarted = true)]
+        public void BindServer(CharacterId id, IAttackHandler attackHandler)
+        {
+            _characterId = id;
+            _attackHandler = attackHandler;
+        }
+
+        /// <summary>Gives the character the attack rules a client presents its swings with.</summary>
+        /// <param name="rules">The rules, with the server's timings.</param>
+        [Client(UseIsStarted = true)]
+        public void SetAttackRules(AttackRules rules)
+        {
+            Rules = rules;
+        }
+
+        /// <summary>Builds the request for an attack now, aimed where the character faces.</summary>
+        /// <returns>
+        /// A request whose view tick is the server tick of the last state this client received, advanced by the ticks
+        /// since and the fraction of the current one (FishNet's lag compensation guide), and whose aim is the
+        /// character's current yaw.
+        /// </returns>
+        [Client]
+        public AttackRequest CreateAttackRequest()
+        {
+            PreciseTick viewTick = TimeManager.GetPreciseTick(TimeManager.LastPacketTick.Value());
+            return new AttackRequest(viewTick, MoveInputQuantization.QuantizeYaw(transform.eulerAngles.y));
+        }
+
+        /// <summary>Plays the owner's swing at once and sends the request to the server.</summary>
+        /// <param name="request">The request, normally from <see cref="CreateAttackRequest"/>.</param>
+        [Client(RequireOwnership = true)]
+        public void StartAttack(AttackRequest request)
+        {
+            RaiseAttackStarted(request.AimYaw);
+            RequestAttack(request);
+        }
+
+        /// <summary>
+        /// Sends an attack request to the server without playing a swing. FishNet drops a request from a connection
+        /// that does not own the character before it runs; the handler checks ownership again.
+        /// </summary>
+        /// <param name="request">The request as the owner sends it.</param>
+        /// <param name="sender">Filled by FishNet with the connection that sent the request.</param>
+        [ServerRpc(RequireOwnership = true)]
+        public void RequestAttack(AttackRequest request, NetworkConnection sender = null)
+        {
+            var receipt = new AttackReceipt(_characterId, sender == Owner, TimeManager.Tick);
+            AttackRejectionReason rejection = _attackHandler.Handle(receipt, request);
+
+            if (rejection == AttackRejectionReason.None)
+            {
+                NotifyAttackStarted(request.AimYaw);
+            }
+            else
+            {
+                NotifyAttackRejected(sender, rejection);
+            }
+        }
+
+        [ObserversRpc(ExcludeOwner = true)]
+        private void NotifyAttackStarted(ushort aimYaw)
+        {
+            RaiseAttackStarted(aimYaw);
+        }
+
+        [TargetRpc]
+        private void NotifyAttackRejected(NetworkConnection target, AttackRejectionReason reason)
+        {
+            // FishNet requires the target connection in the signature and sends the call to it; the body runs there.
+            _ = target;
+            RaiseAttackRejected(reason);
+        }
+
+        private void RaiseAttackStarted(ushort aimYaw)
+        {
+            AttackStarted?.Invoke(aimYaw);
+        }
+
+        private void RaiseAttackRejected(AttackRejectionReason reason)
+        {
+            AttackRejected?.Invoke(reason);
+        }
+    }
+}

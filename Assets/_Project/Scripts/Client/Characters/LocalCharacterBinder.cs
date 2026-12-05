@@ -1,25 +1,31 @@
 using System;
 using FishNet.Managing.Client;
+using FishNet.Managing.Timing;
 using FishNet.Object;
 using FishNet.Transporting;
+using ProjectS.Client.Combat;
 using ProjectS.Shared.Characters;
 using ProjectS.Shared.Networking;
 using ProjectS.Simulation.Characters;
+using ProjectS.Simulation.Combat;
 
 namespace ProjectS.Client.Characters
 {
     /// <summary>
-    /// Gives every character this client sees the movement rules the server sent, and gives the character the local
-    /// player owns its input and the camera. A character spawned before the settings arrive waits for them, and the
-    /// owned one sends no input until it has both.
+    /// Gives every character this client sees the movement and attack rules the server sent, and gives the character
+    /// the local player owns its input, its attack controller and the camera. A character spawned before the settings
+    /// arrive waits for them, and the owned one sends no input until it has both.
     /// </summary>
     internal sealed class LocalCharacterBinder : IDisposable
     {
         private readonly ClientManager _clientManager;
+        private readonly TimeManager _timeManager;
         private readonly ICharacterInputProvider _inputProvider;
         private readonly CharacterCameraRig _cameraRig;
         private MovementRules? _movementRules;
-        private CharacterMovement _ownedCharacter;
+        private AttackRules? _attackRules;
+        private PlayerCharacter _ownedCharacter;
+        private LocalAttackController _attackController;
 
         public LocalCharacterBinder(
             ClientManager clientManager,
@@ -28,6 +34,7 @@ namespace ProjectS.Client.Characters
         )
         {
             _clientManager = clientManager;
+            _timeManager = clientManager.NetworkManager.TimeManager;
             _inputProvider = inputProvider;
             _cameraRig = cameraRig;
 
@@ -43,16 +50,18 @@ namespace ProjectS.Client.Characters
             _clientManager.Objects.OnSpawnedAdd -= OnClientObjectsSpawnedAdd;
             _clientManager.Objects.OnSpawnedRemove -= OnClientObjectsSpawnedRemove;
             _clientManager.Objects.OnSpawnedClear -= OnClientObjectsSpawnedClear;
+            StopAttackController();
         }
 
         private void OnPredictionSettingsBroadcastReceived(PredictionSettingsBroadcast settings, Channel channel)
         {
             _movementRules = new MovementRules(settings.ToMovementSettings());
+            _attackRules = new AttackRules(settings.ToAttackTimings());
 
             // Characters already spawned (other players, or this player's own) were waiting for the settings.
             foreach (NetworkObject spawned in _clientManager.Objects.Spawned.Values)
             {
-                if (spawned.TryGetComponent(out CharacterMovement character))
+                if (spawned.TryGetComponent(out PlayerCharacter character))
                 {
                     Bind(character);
                 }
@@ -63,7 +72,7 @@ namespace ProjectS.Client.Characters
         // so ownership is read from Owner.IsLocalClient rather than IsOwner.
         private void OnClientObjectsSpawnedAdd(int objectId, NetworkObject spawned)
         {
-            if (!spawned.TryGetComponent(out CharacterMovement character))
+            if (!spawned.TryGetComponent(out PlayerCharacter character))
             {
                 return;
             }
@@ -71,23 +80,31 @@ namespace ProjectS.Client.Characters
             if (spawned.Owner.IsLocalClient)
             {
                 _ownedCharacter = character;
-                _cameraRig.Follow(character.Graphic);
+                _cameraRig.Follow(character.Movement.Graphic);
             }
 
             Bind(character);
         }
 
-        private void Bind(CharacterMovement character)
+        private void Bind(PlayerCharacter character)
         {
             if (!_movementRules.HasValue)
             {
                 return;
             }
 
-            character.SetMovementRules(_movementRules.Value);
+            character.Movement.SetMovementRules(_movementRules.Value);
+            character.Combat.SetAttackRules(_attackRules.Value);
             if (character == _ownedCharacter)
             {
-                character.SetInputProvider(_inputProvider);
+                character.Movement.SetInputProvider(_inputProvider);
+                StopAttackController();
+                _attackController = new LocalAttackController(
+                    character,
+                    _inputProvider,
+                    _attackRules.Value,
+                    _timeManager
+                );
             }
         }
 
@@ -105,12 +122,20 @@ namespace ProjectS.Client.Characters
         {
             ForgetOwnedCharacter();
             _movementRules = null;
+            _attackRules = null;
         }
 
         private void ForgetOwnedCharacter()
         {
             _ownedCharacter = null;
+            StopAttackController();
             _cameraRig.StopFollowing();
+        }
+
+        private void StopAttackController()
+        {
+            _attackController?.Dispose();
+            _attackController = null;
         }
     }
 }

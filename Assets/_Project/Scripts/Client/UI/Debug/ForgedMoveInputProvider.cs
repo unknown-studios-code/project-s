@@ -4,7 +4,7 @@ namespace ProjectS.Client.UI.Debug
 {
     /// <summary>
     /// Passes the player's real input through, except for one queued tick whose direction asks for more than full
-    /// speed, as a modified client would send it. The server must reject that tick.
+    /// speed, as a modified client would send it. The server must reject that tick. Attack presses pass through.
     /// </summary>
     internal sealed class ForgedMoveInputProvider : ICharacterInputProvider
     {
@@ -34,6 +34,11 @@ namespace ProjectS.Client.UI.Debug
 
             _isForgedMoveQueued = false;
             return new MoveRequest(ForgedDirection, ForgedDirection, request.AimYaw);
+        }
+
+        public bool TryConsumeAttackPress()
+        {
+            return _realInput.TryConsumeAttackPress();
         }
     }
 }

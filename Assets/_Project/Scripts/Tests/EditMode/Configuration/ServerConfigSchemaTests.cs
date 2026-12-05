@@ -18,7 +18,14 @@ namespace ProjectS.Tests.EditMode.Configuration
         private const string MovementSection =
             "\"Movement\":{{\"SpeedMetersPerSecond\":{2},\"DisplacementToleranceRatio\":{3}}}";
 
-        private const string ConfigTemplate = "{{" + NetworkSection + "," + MovementSection + "}}";
+        private const string CombatSection =
+            "\"Combat\":{{\"BasicAttack\":{{\"WindupMilliseconds\":250,\"ActiveMilliseconds\":100,"
+            + "\"RecoveryMilliseconds\":350,\"CooldownMilliseconds\":800,\"Damage\":10,\"ReachMeters\":2,"
+            + "\"RadiusMeters\":1,\"HeightMeters\":2,\"MaximumTargets\":5}},\"MaximumHealth\":100,"
+            + "\"MaximumRewindMilliseconds\":300,\"MaximumAttackRequestsPerSecond\":5,\"RespawnMilliseconds\":3000}}";
+
+        private const string ConfigTemplate =
+            "{{" + NetworkSection + "," + MovementSection + "," + CombatSection + "}}";
 
         private CultureInfo _originalCulture;
 
