@@ -16,8 +16,9 @@ using UnityEngine.SceneManagement;
 namespace ProjectS.Server.Characters
 {
     /// <summary>
-    /// Gives each player a character from FishNet's pool once the player has loaded the arena, after sending the
-    /// player the settings its prediction needs, and returns the character to the pool when the player disconnects.
+    /// Gives each player a character from FishNet's pool once the player has loaded its start scenes and the arena
+    /// exists, players already connected when it is created included, after sending the player the settings its
+    /// prediction needs, and returns the character to the pool when the player disconnects.
     /// A spawned character is in the arena's registries, for its movement, its attacks and its respawn, until then.
     /// </summary>
     internal sealed class CharacterSpawner : IDisposable
@@ -67,6 +68,7 @@ namespace ProjectS.Server.Characters
 
             _networkManager.SceneManager.OnClientLoadedStartScenes += OnSceneManagerClientLoadedStartScenes;
             _networkManager.ServerManager.OnRemoteConnectionState += OnServerManagerRemoteConnectionState;
+            SpawnForClientsAlreadyLoaded();
         }
 
         public void Dispose()
@@ -75,14 +77,32 @@ namespace ProjectS.Server.Characters
             _networkManager.ServerManager.OnRemoteConnectionState -= OnServerManagerRemoteConnectionState;
         }
 
+        // FishNet raises OnClientLoadedStartScenes once per connection, so a client that loaded its start scenes
+        // before the arena finished loading never raises it again: the arena's global load adds it to the arena only.
+        private void SpawnForClientsAlreadyLoaded()
+        {
+            foreach (NetworkConnection connection in _networkManager.ServerManager.Clients.Values)
+            {
+                if (connection.LoadedStartScenes(asServer: true))
+                {
+                    SendSettingsAndSpawn(connection);
+                }
+            }
+        }
+
         private void OnSceneManagerClientLoadedStartScenes(NetworkConnection connection, bool isServer)
         {
             if (isServer)
             {
-                // The character predicts with these settings from its first tick, so they go out before the spawn.
-                _predictionSettings.SendTo(connection);
-                Spawn(connection);
+                SendSettingsAndSpawn(connection);
             }
+        }
+
+        private void SendSettingsAndSpawn(NetworkConnection connection)
+        {
+            // The character predicts with these settings from its first tick, so they go out before the spawn.
+            _predictionSettings.SendTo(connection);
+            Spawn(connection);
         }
 
         private void Spawn(NetworkConnection connection)

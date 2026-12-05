@@ -117,6 +117,30 @@ namespace ProjectS.Tests.EditMode.Combat
         }
 
         [Test]
+        public void TryStartDodge_OnTheTickAHitOnTheDodgerResolves_TheHitIsAbsorbed()
+        {
+            // GIVEN
+            FakeDamageable dodger = AddCharacter(_dodger, FullHealth);
+            AddCharacter(_target, FullHealth);
+            _combatants.SetTimeline(_target, _attackRules.StartAttack(default, ServerTick));
+            uint hitTick = _attackRules.GetHitTick(ServerTick);
+            _hitResolver.Schedule(new PendingHit(_target, hitTick, new PreciseTick(hitTick - 5), aimYaw: 0));
+            _hitValidator.SetTargets(_target, new[] { _dodger });
+
+            // WHEN
+            // The server resolves a tick's hits after the tick's movement replicates, where the dodge is decided.
+            _validator.TryStartDodge(Tick(hitTick));
+            _hitResolver.ResolveDueHits(hitTick);
+
+            // THEN
+            Assert.That(
+                dodger.Health,
+                Is.EqualTo(FullHealth),
+                "A dodge accepted on the hit tick protects from that tick on, so the hit resolving then is absorbed."
+            );
+        }
+
+        [Test]
         public void TryStartDodge_OnCooldown_IsRejectedAndLoggedWithoutChange()
         {
             // GIVEN

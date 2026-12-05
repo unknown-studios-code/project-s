@@ -1,5 +1,5 @@
 // FishNet's namespace for scene loading is spelled this way.
-// cspell:words Scened Respawner
+// cspell:words Scened Respawner netem
 using System;
 using System.Collections.Generic;
 using FishNet.Managing;
@@ -113,6 +113,15 @@ namespace ProjectS.Server.Core
             );
             transportManager.LatencySimulator.SetLatency(latencyMilliseconds);
             transportManager.LatencySimulator.SetEnabled(latencySimulation.IsEnabled);
+
+            // FishNet's transport runs its latency simulator only under UNITY_EDITOR or DEVELOPMENT_BUILD.
+            if (latencySimulation.IsIgnoredBy(Debug.isDebugBuild))
+            {
+                Debug.LogWarning(
+                    "Network.LatencySimulation is enabled but has no effect in a release build. Add the latency with "
+                        + "the netem option in scripts/load-test/README.md, or run a development build."
+                );
+            }
         }
 
         private void CreateMovementHandlers(MovementConfig movement)
