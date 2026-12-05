@@ -26,8 +26,10 @@ namespace ProjectS.Tests.EditMode.Configuration
             + "\"MaximumHealth\":100,"
             + "\"MaximumRewindMilliseconds\":300,\"MaximumAttackRequestsPerSecond\":5,\"RespawnMilliseconds\":3000}}";
 
+        private const string MetricsSection = "\"Metrics\":{{\"IsEnabled\":true,\"Port\":9464,\"MaxWindowSeconds\":5}}";
+
         private const string ConfigTemplate =
-            "{{" + NetworkSection + "," + MovementSection + "," + CombatSection + "}}";
+            "{{" + NetworkSection + "," + MovementSection + "," + CombatSection + "," + MetricsSection + "}}";
 
         private CultureInfo _originalCulture;
 

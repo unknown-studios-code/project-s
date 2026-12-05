@@ -59,6 +59,12 @@ namespace ProjectS.Server.Combat
             _killedThisTick = new CharacterId[capacity];
         }
 
+        /// <summary>
+        /// Raised once per target a swing reaches: landed when it lost the damage, absorbed when its dodge covered
+        /// the hit tick. A target skipped (the attacker itself, one already struck, the dead) raises nothing.
+        /// </summary>
+        public event Action<HitResolution> HitResolved;
+
         public int PendingHitCount => _pendingCount;
 
         /// <summary>Starts resolving hits on every server tick.</summary>
@@ -179,12 +185,14 @@ namespace ProjectS.Server.Combat
             // Absorbed by a dodge: the target's invulnerability covers the tick the hit resolves on.
             if (_dodgeRules.IsInvulnerable(_combatants.GetTimeline(target), hit.HitTick))
             {
+                RaiseHitResolved(new HitResolution(hit.Attacker, target, HitOutcome.AbsorbedByDodge));
                 return;
             }
 
             damageable.ApplyDamage(_damage);
             _struckTargets[_struckCount] = target;
             _struckCount++;
+            RaiseHitResolved(new HitResolution(hit.Attacker, target, HitOutcome.Landed));
 
             if (damageable.IsDead)
             {
@@ -192,6 +200,11 @@ namespace ProjectS.Server.Combat
                 _killedCount++;
                 _respawner.Schedule(target, tick);
             }
+        }
+
+        private void RaiseHitResolved(HitResolution resolution)
+        {
+            HitResolved?.Invoke(resolution);
         }
 
         private void DropDepartedAttackers()

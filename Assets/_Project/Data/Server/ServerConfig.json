@@ -32,5 +32,10 @@
     "MaximumRewindMilliseconds": 300,
     "MaximumAttackRequestsPerSecond": 5,
     "RespawnMilliseconds": 3000
+  },
+  "Metrics": {
+    "IsEnabled": true,
+    "Port": 9464,
+    "MaxWindowSeconds": 5
   }
 }

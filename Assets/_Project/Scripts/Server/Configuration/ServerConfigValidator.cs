@@ -41,6 +41,8 @@ namespace ProjectS.Server.Configuration
 
         private const string DodgeKey = CombatKey + nameof(CombatConfig.Dodge) + ".";
 
+        private const string MetricsKey = nameof(ServerConfig.Metrics) + ".";
+
         private const string GreaterThanZero = "greater than 0";
 
         private const string AtLeastOne = "at least 1";
@@ -53,6 +55,7 @@ namespace ProjectS.Server.Configuration
             ValidateBasicAttackTimings(config.Combat.BasicAttack, errors);
             ValidateBasicAttackHits(config.Combat.BasicAttack, errors);
             ValidateDodge(config.Combat.Dodge, errors);
+            ValidateMetrics(config.Metrics, errors);
         }
 
         private static void ValidateNetwork(NetworkConfig network, ICollection<string> errors)
@@ -201,6 +204,20 @@ namespace ProjectS.Server.Configuration
             {
                 string key = DodgeKey + nameof(DodgeConfig.DistanceMeters);
                 errors.Add(OutOfRange(key, dodge.DistanceMeters, GreaterThanZero));
+            }
+        }
+
+        private static void ValidateMetrics(MetricsConfig metrics, ICollection<string> errors)
+        {
+            if (metrics.Port is < MinimumPort or > ushort.MaxValue)
+            {
+                errors.Add(OutOfRange(MetricsKey + nameof(MetricsConfig.Port), metrics.Port, "between 1 and 65535"));
+            }
+
+            if (metrics.MaxWindowSeconds < 1)
+            {
+                string key = MetricsKey + nameof(MetricsConfig.MaxWindowSeconds);
+                errors.Add(OutOfRange(key, metrics.MaxWindowSeconds, AtLeastOne));
             }
         }
 
