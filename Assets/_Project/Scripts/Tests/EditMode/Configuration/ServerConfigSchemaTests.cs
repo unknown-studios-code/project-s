@@ -11,9 +11,14 @@ namespace ProjectS.Tests.EditMode.Configuration
     {
         private const string CommittedFilePath = "Assets/_Project/Data/Server/ServerConfig.json";
 
-        private const string ConfigTemplate =
-            "{{\"Network\":{{\"Port\":{0},\"MaximumClients\":250,"
-            + "\"LatencySimulation\":{{\"IsEnabled\":true,\"RoundTripMilliseconds\":{1}}}}}}}";
+        private const string NetworkSection =
+            "\"Network\":{{\"Port\":{0},\"MaximumClients\":250,"
+            + "\"LatencySimulation\":{{\"IsEnabled\":true,\"RoundTripMilliseconds\":{1}}}}}";
+
+        private const string MovementSection =
+            "\"Movement\":{{\"SpeedMetersPerSecond\":{2},\"DisplacementToleranceRatio\":{3}}}";
+
+        private const string ConfigTemplate = "{{" + NetworkSection + "," + MovementSection + "}}";
 
         private CultureInfo _originalCulture;
 
@@ -76,6 +81,21 @@ namespace ProjectS.Tests.EditMode.Configuration
             Assert.That(errors, Has.Some.StartsWith("Network "), "The error must name the missing Network key.");
         }
 
+        [Test]
+        public void TryParse_MissingMovementSection_IsRejectedNamingTheKey()
+        {
+            // GIVEN
+            string text = "{" + string.Format(CultureInfo.InvariantCulture, NetworkSection, 7770, 150) + "}";
+            var errors = new List<string>();
+
+            // WHEN
+            bool isValid = ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            Assert.That(isValid, Is.False, "A config without the Movement section must be rejected.");
+            Assert.That(errors, Has.Some.StartsWith("Movement "), "The error must name the missing Movement key.");
+        }
+
         [TestCase(0, 150, "Network.Port")]
         [TestCase(65536, 150, "Network.Port")]
         [TestCase(7770, -1, "Network.LatencySimulation.RoundTripMilliseconds")]
@@ -91,6 +111,44 @@ namespace ProjectS.Tests.EditMode.Configuration
             // THEN
             Assert.That(isValid, Is.False, $"{key} out of range must reject the config.");
             Assert.That(errors, Has.Some.StartsWith(key + " "), $"The error must name {key}.");
+        }
+
+        [TestCase(0f, 1.1f, "Movement.SpeedMetersPerSecond")]
+        [TestCase(-1f, 1.1f, "Movement.SpeedMetersPerSecond")]
+        [TestCase(5f, 0.99f, "Movement.DisplacementToleranceRatio")]
+        public void TryParse_MovementValueOutOfRange_IsRejectedNamingTheKey(
+            float speedMetersPerSecond,
+            float displacementToleranceRatio,
+            string key
+        )
+        {
+            // GIVEN
+            string text = ConfigText(
+                speedMetersPerSecond: speedMetersPerSecond,
+                displacementToleranceRatio: displacementToleranceRatio
+            );
+            var errors = new List<string>();
+
+            // WHEN
+            bool isValid = ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            Assert.That(isValid, Is.False, $"{key} out of range must reject the config.");
+            Assert.That(errors, Has.Some.StartsWith(key + " "), $"The error must name {key}.");
+        }
+
+        [Test]
+        public void TryParse_ToleranceOfExactlyOne_IsAccepted()
+        {
+            // GIVEN
+            string text = ConfigText(displacementToleranceRatio: 1f);
+            var errors = new List<string>();
+
+            // WHEN
+            ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            Assert.That(errors, Is.Empty, "A tolerance of 1 lets a tick move exactly as far as the speed allows.");
         }
 
         [Test]
@@ -128,9 +186,21 @@ namespace ProjectS.Tests.EditMode.Configuration
             );
         }
 
-        private static string ConfigText(int port, int roundTripMilliseconds)
+        private static string ConfigText(
+            int port = 7770,
+            int roundTripMilliseconds = 150,
+            float speedMetersPerSecond = 5f,
+            float displacementToleranceRatio = 1.1f
+        )
         {
-            return string.Format(CultureInfo.InvariantCulture, ConfigTemplate, port, roundTripMilliseconds);
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                ConfigTemplate,
+                port,
+                roundTripMilliseconds,
+                speedMetersPerSecond,
+                displacementToleranceRatio
+            );
         }
     }
 }

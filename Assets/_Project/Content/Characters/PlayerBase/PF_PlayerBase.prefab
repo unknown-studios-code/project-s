@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 4330055944819661905}
   - component: {fileID: 951519998928710478}
   - component: {fileID: 5463993169737135145}
+  - component: {fileID: 6032282126025633111}
   m_Layer: 0
   m_Name: PF_PlayerBase
   m_TagString: Untagged
@@ -52,7 +53,7 @@ MonoBehaviour:
   _useLevelOfDetail: 0
   _useRootLevelOfDetail: 1
   NetworkObserver: {fileID: 0}
-  _enablePrediction: 0
+  _enablePrediction: 1
   _predictionType: 0
   _localReconcileCorrectionType: 2
   _graphicalObject: {fileID: 0}
@@ -108,6 +109,7 @@ MonoBehaviour:
   _componentIndexCache: 255
   _addedNetworkObject: {fileID: 996996015432662571}
   _networkObjectCache: {fileID: 0}
+  _movement: {fileID: 6032282126025633111}
 --- !u!143 &951519998928710478
 CharacterController:
   m_ObjectHideFlags: 0
@@ -156,6 +158,23 @@ CapsuleCollider:
   m_Height: 1.8
   m_Direction: 1
   m_Center: {x: 0, y: 0.9, z: 0}
+--- !u!114 &6032282126025633111
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1322512669811056401}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ba174821b7fb9142a013ee3c0edf3fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectS.Shared::ProjectS.Shared.Characters.CharacterMovement
+  _componentIndexCache: 255
+  _addedNetworkObject: {fileID: 996996015432662571}
+  _networkObjectCache: {fileID: 0}
+  _characterController: {fileID: 951519998928710478}
+  _graphic: {fileID: 6072164946744446750}
 --- !u!1001 &4815794782201870208
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -211,10 +230,52 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 2151131426784420388, guid: dc494f42aedd60c4a85be02ec2b22ec4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2188428337890898759}
   m_SourcePrefab: {fileID: 100100000, guid: dc494f42aedd60c4a85be02ec2b22ec4, type: 3}
 --- !u!4 &6072164946744446750 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1626232734065784990, guid: dc494f42aedd60c4a85be02ec2b22ec4, type: 3}
   m_PrefabInstance: {fileID: 4815794782201870208}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &6849827099372967332 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2151131426784420388, guid: dc494f42aedd60c4a85be02ec2b22ec4, type: 3}
+  m_PrefabInstance: {fileID: 4815794782201870208}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2188428337890898759
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6849827099372967332}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 453481867b26f7c43b5bf38802a5f50e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FishNet.Runtime::FishNet.Component.Transforming.Beta.NetworkTickSmoother
+  _componentIndexCache: 255
+  _addedNetworkObject: {fileID: 996996015432662571}
+  _networkObjectCache: {fileID: 0}
+  _initializationSettings:
+    TargetTransform: {fileID: 1299870135411599642}
+    DetachOnStart: 0
+    AttachOnStop: 0
+  _controllerMovementSettings:
+    EnableTeleport: 1
+    TeleportThreshold: 3
+    AdaptiveInterpolationValue: 0
+    InterpolationValue: 1
+    SmoothedProperties: 4294967295
+    SnapNonSmoothedProperties: 0
+  _favorPredictionNetworkTransform: 1
+  _spectatorMovementSettings:
+    EnableTeleport: 1
+    TeleportThreshold: 3
+    AdaptiveInterpolationValue: 3
+    InterpolationValue: 2
+    SmoothedProperties: 4294967295
+    SnapNonSmoothedProperties: 0

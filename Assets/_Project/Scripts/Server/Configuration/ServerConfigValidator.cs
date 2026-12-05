@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectS.Simulation.Characters;
 
 namespace ProjectS.Server.Configuration
 {
@@ -24,10 +25,20 @@ namespace ProjectS.Server.Configuration
             + "."
             + nameof(LatencySimulationConfig.RoundTripMilliseconds);
 
+        private const string SpeedKey =
+            nameof(ServerConfig.Movement) + "." + nameof(MovementConfig.SpeedMetersPerSecond);
+
+        private const string ToleranceKey =
+            nameof(ServerConfig.Movement) + "." + nameof(MovementConfig.DisplacementToleranceRatio);
+
         public static void Validate(ServerConfig config, ICollection<string> errors)
         {
-            NetworkConfig network = config.Network;
+            ValidateNetwork(config.Network, errors);
+            ValidateMovement(config.Movement, errors);
+        }
 
+        private static void ValidateNetwork(NetworkConfig network, ICollection<string> errors)
+        {
             if (network.Port is < MinimumPort or > ushort.MaxValue)
             {
                 errors.Add(OutOfRange(PortKey, network.Port, "between 1 and 65535"));
@@ -45,7 +56,25 @@ namespace ProjectS.Server.Configuration
             }
         }
 
+        private static void ValidateMovement(MovementConfig movement, ICollection<string> errors)
+        {
+            if (movement.SpeedMetersPerSecond <= 0f)
+            {
+                errors.Add(OutOfRange(SpeedKey, movement.SpeedMetersPerSecond, "greater than 0"));
+            }
+
+            if (movement.DisplacementToleranceRatio < MovementSettings.MinimumDisplacementToleranceRatio)
+            {
+                errors.Add(OutOfRange(ToleranceKey, movement.DisplacementToleranceRatio, "at least 1"));
+            }
+        }
+
         private static string OutOfRange(string key, int value, string allowed)
+        {
+            return FormattableString.Invariant($"{key} is {value}; it must be {allowed}.");
+        }
+
+        private static string OutOfRange(string key, float value, string allowed)
         {
             return FormattableString.Invariant($"{key} is {value}; it must be {allowed}.");
         }
