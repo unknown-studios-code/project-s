@@ -1,10 +1,12 @@
 using System.Collections.Generic;
-using System.Globalization;
-using ProjectS.Shared.Core;
+using ProjectS.Client.Bots;
 
 namespace ProjectS.Client.Core
 {
-    /// <summary>The server a client connects to, read from <c>-address</c> and <c>-port</c> on its command line.</summary>
+    /// <summary>
+    /// What a client's command line asks for: the server to connect to (<c>-address</c>, <c>-port</c>) and, with
+    /// <c>-bot</c>, a bot instead of a player, with its <c>-bot...</c> settings.
+    /// </summary>
     internal readonly struct ClientCommandLine
     {
         public const string DefaultAddress = "127.0.0.1";
@@ -12,18 +14,31 @@ namespace ProjectS.Client.Core
 
         private const string AddressArgument = "-address";
         private const string PortArgument = "-port";
-        private const int MinimumPort = 1;
+        private const string BotArgument = "-bot";
+        private const string BotSeedArgument = "-botSeed";
+        private const string BotDecisionTicksArgument = "-botDecisionTicks";
+        private const string BotEngageMetersArgument = "-botEngageMeters";
+        private const string BotReachMetersArgument = "-botReachMeters";
+        private const string BotDodgeChanceArgument = "-botDodgeChance";
+        private const string BotWanderMetersArgument = "-botWanderMeters";
 
-        private ClientCommandLine(string address, ushort port, string error)
+        private ClientCommandLine(string address, ushort port, BotSettings bot, string error)
         {
             Address = address;
             Port = port;
+            Bot = bot;
             Error = error;
         }
 
         public string Address { get; }
 
         public ushort Port { get; }
+
+        /// <summary>
+        /// Gets how the client plays as a bot. <c>-bot</c> alone enables it, so a bot whose other settings are refused
+        /// still knows it is one.
+        /// </summary>
+        public BotSettings Bot { get; }
 
         /// <summary>Gets why the command line was rejected, or null when it was accepted.</summary>
         public string Error { get; }
@@ -32,22 +47,20 @@ namespace ProjectS.Client.Core
 
         public static ClientCommandLine Parse(IReadOnlyList<string> arguments)
         {
-            string address = CommandLineArguments.GetValueAfter(arguments, AddressArgument) ?? DefaultAddress;
-            string portText = CommandLineArguments.GetValueAfter(arguments, PortArgument);
+            var reader = new CommandLineReader(arguments);
+            string address = reader.ReadText(AddressArgument, DefaultAddress);
+            ushort port = reader.ReadPort(PortArgument, DefaultPort);
+            var bot = new BotSettings(
+                reader.HasSwitch(BotArgument),
+                reader.ReadWholeNumber(BotSeedArgument, BotSettings.DefaultSeed, minimum: 0),
+                reader.ReadWholeNumber(BotDecisionTicksArgument, BotSettings.DefaultDecisionTicks, minimum: 1),
+                reader.ReadPositive(BotEngageMetersArgument, BotSettings.DefaultEngageMeters),
+                reader.ReadPositive(BotReachMetersArgument, BotSettings.DefaultReachMeters),
+                reader.ReadChance(BotDodgeChanceArgument, BotSettings.DefaultDodgeChance),
+                reader.ReadPositive(BotWanderMetersArgument, BotSettings.DefaultWanderMeters)
+            );
 
-            if (portText == null)
-            {
-                return new ClientCommandLine(address, DefaultPort, null);
-            }
-
-            bool isPort =
-                int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out int port)
-                && port >= MinimumPort
-                && port <= ushort.MaxValue;
-
-            return isPort
-                ? new ClientCommandLine(address, (ushort)port, null)
-                : new ClientCommandLine(address, DefaultPort, $"-port {portText} is not a port: use 1 to 65535.");
+            return new ClientCommandLine(address, port, bot, reader.Error);
         }
     }
 }
