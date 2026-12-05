@@ -1,5 +1,6 @@
 using System.Globalization;
 using ProjectS.Shared.Combat;
+using ProjectS.Simulation.Combat;
 
 namespace ProjectS.Client.UI.Debug
 {
@@ -15,6 +16,11 @@ namespace ProjectS.Client.UI.Debug
         private const string ExpectedRejectionText = "; the server log should show ";
         private const string NoCooldownWindowText =
             "The cooldown ends with the recovery: no tick is both idle and on cooldown to forge an attack in.";
+        private const string DodgeQueuedText = "Dodge queued at tick ";
+        private const string CooldownDodgeQueuedText =
+            "; a forged one follows inside its cooldown, which the server log should show as ";
+        private const string NoDodgeCooldownWindowText =
+            "The dodge cooldown ends with its window: no tick is both out of the dodge and on cooldown to forge one in.";
 
         private readonly IForgedRequestView _view;
 
@@ -54,6 +60,22 @@ namespace ProjectS.Client.UI.Debug
         public void ShowNoCooldownWindow()
         {
             _view.ShowStatus(NoCooldownWindowText);
+        }
+
+        public void ShowDodgeOnCooldownQueued(uint tick)
+        {
+            _view.ShowStatus(
+                DodgeQueuedText
+                    + tick.ToString(CultureInfo.InvariantCulture)
+                    + CooldownDodgeQueuedText
+                    + nameof(DodgeCheck.OnCooldown)
+                    + "."
+            );
+        }
+
+        public void ShowNoDodgeCooldownWindow()
+        {
+            _view.ShowStatus(NoDodgeCooldownWindowText);
         }
     }
 }

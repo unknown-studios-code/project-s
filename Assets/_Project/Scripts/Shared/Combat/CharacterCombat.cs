@@ -8,14 +8,17 @@ using ProjectS.Simulation.Combat;
 namespace ProjectS.Shared.Combat
 {
     /// <summary>
-    /// A character's attacks on the network. The owner plays its swing at once and sends an
+    /// A character's attacks and dodges on the network. The owner plays its swing at once and sends an
     /// <see cref="AttackRequest"/>; the server decides through the <see cref="IAttackHandler"/> it bound, then tells
     /// the other observers the attack started, or tells the owner why it was refused. The outcome of the hit is not
-    /// predicted: other players see it through <see cref="CharacterHealth"/>.
+    /// predicted: other players see it through <see cref="CharacterHealth"/>. A dodge travels in the owner's
+    /// <see cref="MoveRequest"/>; this component only shows it, on the owner as its movement predicts it and on the
+    /// other observers once the server accepts it.
     /// </summary>
     /// <remarks>
     /// The server binds the character with <see cref="BindServer"/> before it spawns. On a client,
-    /// <see cref="SetAttackRules"/> gives it the timings the server sent, which the presentation follows.
+    /// <see cref="SetAttackRules"/> and <see cref="SetDodgeRules"/> give it the timings the server sent, which the
+    /// presentation follows.
     /// </remarks>
     public class CharacterCombat : NetworkBehaviour
     {
@@ -32,10 +35,22 @@ namespace ProjectS.Shared.Combat
         public event Action<AttackRejectionReason> AttackRejected;
 
         /// <summary>
+        /// Raised on a client when a dodge starts: on the owner as soon as its movement predicts it, and on every other
+        /// observer when the server accepts it. A dodge cancels the swing of an attack in its Windup.
+        /// </summary>
+        public event Action DodgeStarted;
+
+        /// <summary>
         /// Gets the attack rules a client presents swings with, built from the timings the server sent; null on the
         /// server and until the settings arrive.
         /// </summary>
         public AttackRules? Rules { get; private set; }
+
+        /// <summary>
+        /// Gets the dodge rules a client presents dodges with, built from the ticks the server sent; null on the server
+        /// and until the settings arrive.
+        /// </summary>
+        public DodgeRules? DodgeRules { get; private set; }
 
         /// <inheritdoc/>
         public override void OnStopServer()
@@ -50,6 +65,7 @@ namespace ProjectS.Shared.Combat
         {
             // The pool hands this object to the next character, which the client binds again when it spawns.
             Rules = null;
+            DodgeRules = null;
         }
 
         /// <summary>Gives the character, before the server spawns it, what decides its attack requests.</summary>
@@ -68,6 +84,14 @@ namespace ProjectS.Shared.Combat
         public void SetAttackRules(AttackRules rules)
         {
             Rules = rules;
+        }
+
+        /// <summary>Gives the character the dodge rules a client presents its dodges with.</summary>
+        /// <param name="rules">The rules, with the server's invulnerability, cooldown and dash distance.</param>
+        [Client(UseIsStarted = true)]
+        public void SetDodgeRules(DodgeRules rules)
+        {
+            DodgeRules = rules;
         }
 
         /// <summary>Builds the request for an attack now, aimed where the character faces.</summary>
@@ -114,6 +138,26 @@ namespace ProjectS.Shared.Combat
             }
         }
 
+        /// <summary>
+        /// Plays the owner's dodge at once. The dodge itself travels in the owner's movement request; its movement calls
+        /// this on the tick it predicts the dash, never on a replay.
+        /// </summary>
+        [Client(RequireOwnership = true)]
+        public void PlayDodge()
+        {
+            RaiseDodgeStarted();
+        }
+
+        /// <summary>
+        /// Tells every observer but the owner, which already plays it, that the server accepted a dodge. The server's
+        /// movement calls this on the tick its <see cref="IDodgeValidator"/> starts the dodge.
+        /// </summary>
+        [ObserversRpc(ExcludeOwner = true)]
+        public void NotifyDodgeStarted()
+        {
+            RaiseDodgeStarted();
+        }
+
         [ObserversRpc(ExcludeOwner = true)]
         private void NotifyAttackStarted(ushort aimYaw)
         {
@@ -136,6 +180,11 @@ namespace ProjectS.Shared.Combat
         private void RaiseAttackRejected(AttackRejectionReason reason)
         {
             AttackRejected?.Invoke(reason);
+        }
+
+        private void RaiseDodgeStarted()
+        {
+            DodgeStarted?.Invoke();
         }
     }
 }

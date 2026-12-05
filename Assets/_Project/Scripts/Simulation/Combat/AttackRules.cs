@@ -27,6 +27,8 @@ namespace ProjectS.Simulation.Combat
         /// <returns>
         /// The timeline with each phase end reached by <paramref name="tick"/> applied through the transition table, in
         /// order: Windup ends at the start plus the windup, Active after the active ticks, Recovery after the recovery.
+        /// A dodge that cancelled the attack is ended only by <see cref="DodgeRules.AdvanceTo"/>: the table refuses the
+        /// attack's phase ends from Dodge and from the Idle that follows it.
         /// </returns>
         public CombatTimeline AdvanceTo(CombatTimeline timeline, uint tick)
         {
@@ -96,7 +98,7 @@ namespace ProjectS.Simulation.Combat
                 CombatActionTrigger.AttackInput,
                 out CombatActionState next
             )
-                ? new CombatTimeline(next, tick, tick)
+                ? current.WithAttackStart(next, tick)
                 : current;
         }
 
@@ -111,7 +113,7 @@ namespace ProjectS.Simulation.Combat
         private static CombatTimeline Fire(CombatTimeline timeline, CombatActionTrigger trigger, uint tick)
         {
             return CombatActionTransitions.TryGetNext(timeline.State, trigger, out CombatActionState next)
-                ? new CombatTimeline(next, tick, timeline.LastAttackStartTick)
+                ? timeline.WithState(next, tick)
                 : timeline;
         }
     }

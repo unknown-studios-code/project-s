@@ -11,11 +11,13 @@ namespace ProjectS.Client.UI.Debug
         private const string ForgeMoveButtonName = "forge-move";
         private const string ForgeAttackOnCooldownButtonName = "forge-attack-on-cooldown";
         private const string ForgeAttackFromFutureButtonName = "forge-attack-from-future";
+        private const string ForgeDodgeOnCooldownButtonName = "forge-dodge-on-cooldown";
         private const string StatusName = "forged-request-status";
 
         private readonly Button _forgeMoveButton;
         private readonly Button _forgeAttackOnCooldownButton;
         private readonly Button _forgeAttackFromFutureButton;
+        private readonly Button _forgeDodgeOnCooldownButton;
         private readonly Label _statusLabel;
 
         public ForgedRequestView(VisualElement root)
@@ -23,10 +25,12 @@ namespace ProjectS.Client.UI.Debug
             _forgeMoveButton = root.Q<Button>(ForgeMoveButtonName);
             _forgeAttackOnCooldownButton = root.Q<Button>(ForgeAttackOnCooldownButtonName);
             _forgeAttackFromFutureButton = root.Q<Button>(ForgeAttackFromFutureButtonName);
+            _forgeDodgeOnCooldownButton = root.Q<Button>(ForgeDodgeOnCooldownButtonName);
             _statusLabel = root.Q<Label>(StatusName);
             _forgeMoveButton.RegisterCallback<ClickEvent>(OnForgeMoveButtonClick);
             _forgeAttackOnCooldownButton.RegisterCallback<ClickEvent>(OnForgeAttackOnCooldownButtonClick);
             _forgeAttackFromFutureButton.RegisterCallback<ClickEvent>(OnForgeAttackFromFutureButtonClick);
+            _forgeDodgeOnCooldownButton.RegisterCallback<ClickEvent>(OnForgeDodgeOnCooldownButtonClick);
         }
 
         public event Action ForgeMoveClicked;
@@ -35,11 +39,14 @@ namespace ProjectS.Client.UI.Debug
 
         public event Action ForgeAttackFromFutureClicked;
 
+        public event Action ForgeDodgeOnCooldownClicked;
+
         public void Dispose()
         {
             _forgeMoveButton.UnregisterCallback<ClickEvent>(OnForgeMoveButtonClick);
             _forgeAttackOnCooldownButton.UnregisterCallback<ClickEvent>(OnForgeAttackOnCooldownButtonClick);
             _forgeAttackFromFutureButton.UnregisterCallback<ClickEvent>(OnForgeAttackFromFutureButtonClick);
+            _forgeDodgeOnCooldownButton.UnregisterCallback<ClickEvent>(OnForgeDodgeOnCooldownButtonClick);
         }
 
         public void ShowStatus(string text)
@@ -62,6 +69,11 @@ namespace ProjectS.Client.UI.Debug
             RaiseForgeAttackFromFutureClicked();
         }
 
+        private void OnForgeDodgeOnCooldownButtonClick(ClickEvent click)
+        {
+            RaiseForgeDodgeOnCooldownClicked();
+        }
+
         private void RaiseForgeMoveClicked()
         {
             ForgeMoveClicked?.Invoke();
@@ -75,6 +87,11 @@ namespace ProjectS.Client.UI.Debug
         private void RaiseForgeAttackFromFutureClicked()
         {
             ForgeAttackFromFutureClicked?.Invoke();
+        }
+
+        private void RaiseForgeDodgeOnCooldownClicked()
+        {
+            ForgeDodgeOnCooldownClicked?.Invoke();
         }
     }
 }

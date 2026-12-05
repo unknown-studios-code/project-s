@@ -26,15 +26,18 @@ namespace ProjectS.Server.Combat
         private static readonly ProfilerMarker _handleMarker = new("AttackHandler.Handle");
 
         private readonly AttackRules _rules;
+        private readonly DodgeRules _dodgeRules;
         private readonly CombatTimelineRegistry _combatants;
         private readonly RequestRateLimiter _rateLimiter;
         private readonly HitResolver _hitResolver;
         private readonly uint _maximumRewindTicks;
         private readonly IRejectionLogger _rejectionLogger;
 
+        /// <param name="dodgeRules">The dodge whose end returns a character to Idle, where it may attack again.</param>
         /// <param name="maximumRewindTicks">Oldest view, in ticks behind the server, that a request may carry.</param>
         public AttackHandler(
             AttackRules rules,
+            DodgeRules dodgeRules,
             CombatTimelineRegistry combatants,
             RequestRateLimiter rateLimiter,
             HitResolver hitResolver,
@@ -43,6 +46,7 @@ namespace ProjectS.Server.Combat
         )
         {
             _rules = rules;
+            _dodgeRules = dodgeRules;
             _combatants = combatants;
             _rateLimiter = rateLimiter;
             _hitResolver = hitResolver;
@@ -67,7 +71,11 @@ namespace ProjectS.Server.Combat
         {
             using (_handleMarker.Auto())
             {
-                CombatTimeline timeline = _combatants.GetTimeline(receipt.Character);
+                // The attack rules advance the attack's phases; a dodge returns to Idle only through the dodge rules.
+                CombatTimeline timeline = _dodgeRules.AdvanceTo(
+                    _combatants.GetTimeline(receipt.Character),
+                    receipt.Tick
+                );
                 AttackRejectionReason rejection = Check(receipt, request, timeline);
 
                 if (rejection != AttackRejectionReason.None)

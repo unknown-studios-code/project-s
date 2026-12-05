@@ -4,7 +4,8 @@ namespace ProjectS.Simulation.Characters
 {
     /// <summary>
     /// The one rule that turns a character's movement input into a displacement, and the limits the server checks
-    /// every movement tick against. Client prediction and the server run the same rule on the same input.
+    /// every movement tick against, running or dashing. Client prediction and the server run the same rule on the
+    /// same input.
     /// </summary>
     /// <remarks>
     /// Input arrives quantized: each world axis (X east, Z north) is a signed byte where
@@ -66,6 +67,24 @@ namespace ProjectS.Simulation.Characters
         {
             float limitMeters =
                 _settings.SpeedMetersPerSecond * tickDeltaSeconds * _settings.DisplacementToleranceRatio;
+            return displacement.LengthSquared() <= limitMeters * limitMeters
+                ? MoveCheck.Allowed
+                : MoveCheck.Rejected(MoveRejectionReason.DisplacementAboveLimit);
+        }
+
+        /// <summary>
+        /// Checks that the distance a character moved in one tick of a dodge's dash stays within the limit. A running
+        /// dash replaces running, so the dash's step is the limit instead of the running speed.
+        /// </summary>
+        /// <param name="displacement">How far the tick moved the character on the ground plane, in meters.</param>
+        /// <param name="dashMetersPerTick">How far one tick of the dash moves, in meters (DodgeRules.DashMetersPerTick).</param>
+        /// <returns>
+        /// Allowed when the displacement is at most the dash step times the tolerance ratio; otherwise rejected with
+        /// <see cref="MoveRejectionReason.DisplacementAboveLimit"/>.
+        /// </returns>
+        public MoveCheck CheckDashDisplacement(Vector2 displacement, float dashMetersPerTick)
+        {
+            float limitMeters = dashMetersPerTick * _settings.DisplacementToleranceRatio;
             return displacement.LengthSquared() <= limitMeters * limitMeters
                 ? MoveCheck.Allowed
                 : MoveCheck.Rejected(MoveRejectionReason.DisplacementAboveLimit);

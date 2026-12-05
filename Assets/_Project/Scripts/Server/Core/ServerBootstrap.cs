@@ -22,8 +22,8 @@ namespace ProjectS.Server.Core
 {
     /// <summary>
     /// The dedicated server's composition root: loads the server config, configures the transport and the latency
-    /// simulator, starts the server, loads the arena and creates the server's handlers: movement at start, combat once
-    /// the arena it resolves hits in has loaded.
+    /// simulator, starts the server, loads the arena and creates the server's handlers: movement at start, combat
+    /// (attacks and dodges) once the arena it resolves hits in has loaded.
     /// </summary>
     public sealed class ServerBootstrap : MonoBehaviour
     {
@@ -46,6 +46,7 @@ namespace ProjectS.Server.Core
         private ServerConfig _config;
         private bool _hasStarted;
         private MovementRules _movementRules;
+        private DodgeRules _dodgeRules;
         private MovementValidator _movementValidator;
         private PredictionSettingsSender _predictionSettingsSender;
         private HitResolver _hitResolver;
@@ -73,6 +74,7 @@ namespace ProjectS.Server.Core
             }
 
             ConfigureTransport(_config.Network);
+            _dodgeRules = new DodgeRules(_config.Combat.Dodge.ToDefinition(_networkManager.TimeManager.TickRate));
             CreateMovementHandlers(_config.Movement);
             CreatePredictionSettingsSender();
             _networkManager.ServerManager.StartConnection();
@@ -111,6 +113,7 @@ namespace ProjectS.Server.Core
             _movementValidator = new MovementValidator(
                 _movementRules,
                 (float)_networkManager.TimeManager.TickDelta,
+                _dodgeRules,
                 new ConsoleRejectionLogger()
             );
         }
@@ -121,7 +124,8 @@ namespace ProjectS.Server.Core
             _predictionSettingsSender = new PredictionSettingsSender(
                 _networkManager.ServerManager,
                 _config.Movement.ToSettings(),
-                attackTimings
+                attackTimings,
+                _dodgeRules.Definition
             );
         }
 
@@ -162,7 +166,11 @@ namespace ProjectS.Server.Core
             _networkManager.CacheObjects(_characterPrefab, _config.Network.MaximumClients, asServer: true);
             var spawnPointRotation = new SpawnPointRotation(spawnPoints.GetPoses());
             var arenaCharacters = new ArenaCharacters(_config.Network.MaximumClients);
-            AttackHandler attackHandler = CreateCombatHandlers(arena, spawnPointRotation, arenaCharacters);
+            (AttackHandler attackHandler, DodgeValidator dodgeValidator) = CreateCombatHandlers(
+                arena,
+                spawnPointRotation,
+                arenaCharacters
+            );
             _characterSpawner = new CharacterSpawner(
                 _networkManager,
                 _characterPrefab,
@@ -172,12 +180,14 @@ namespace ProjectS.Server.Core
                 _movementValidator,
                 _movementRules,
                 attackHandler,
+                dodgeValidator,
+                _dodgeRules,
                 arenaCharacters,
                 _config.Combat.MaximumHealth
             );
         }
 
-        private AttackHandler CreateCombatHandlers(
+        private (AttackHandler AttackHandler, DodgeValidator DodgeValidator) CreateCombatHandlers(
             Scene arena,
             SpawnPointRotation spawnPoints,
             ArenaCharacters characters
@@ -193,7 +203,14 @@ namespace ProjectS.Server.Core
             uint respawnTicks = TickDuration.FromMilliseconds(combat.RespawnMilliseconds, ticksPerSecond);
             _characterRespawner = new CharacterRespawner(characters, spawnPoints, respawnTicks, capacity);
             var hitValidator = new RollbackHitValidator(_networkManager, arena, characters, basicAttack, capacity);
-            _hitResolver = new HitResolver(combatants, hitValidator, _characterRespawner, basicAttack, capacity);
+            _hitResolver = new HitResolver(
+                combatants,
+                hitValidator,
+                _characterRespawner,
+                basicAttack,
+                _dodgeRules,
+                capacity
+            );
             _hitResolver.Initialize(timeManager);
             _characterRespawner.Initialize(timeManager);
 
@@ -203,14 +220,24 @@ namespace ProjectS.Server.Core
                 (uint)ticksPerSecond,
                 capacity
             );
-            return new AttackHandler(
-                new AttackRules(basicAttack.Timings),
+            var attackRules = new AttackRules(basicAttack.Timings);
+            var attackHandler = new AttackHandler(
+                attackRules,
+                _dodgeRules,
                 combatants,
                 rateLimiter,
                 _hitResolver,
                 TickDuration.FromMilliseconds(combat.MaximumRewindMilliseconds, ticksPerSecond),
                 new ConsoleRejectionLogger()
             );
+            var dodgeValidator = new DodgeValidator(
+                attackRules,
+                _dodgeRules,
+                combatants,
+                _hitResolver,
+                new ConsoleRejectionLogger()
+            );
+            return (attackHandler, dodgeValidator);
         }
 
         private static ArenaSpawnPoints FindSpawnPoints(Scene arena)

@@ -78,6 +78,24 @@ namespace ProjectS.Tests.EditMode.UI
             );
         }
 
+        [Test]
+        public void ShowDodgeOnCooldownQueued_Tick_NamesTheTickAndTheExpectedRejection()
+        {
+            // GIVEN
+            var view = new FakeForgedRequestView();
+            var presenter = new ForgedRequestPresenter(view);
+
+            // WHEN
+            presenter.ShowDodgeOnCooldownQueued(900);
+
+            // THEN
+            Assert.That(
+                view.Status,
+                Does.Contain("tick 900").And.Contain("OnCooldown"),
+                "The developer finds the forged dodge's rejection in the server log near the tick, by its reason."
+            );
+        }
+
         private sealed class FakeForgedRequestView : IForgedRequestView
         {
             public string Status { get; private set; }

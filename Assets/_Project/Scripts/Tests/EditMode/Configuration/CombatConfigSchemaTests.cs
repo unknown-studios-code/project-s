@@ -12,6 +12,9 @@ namespace ProjectS.Tests.EditMode.Configuration
     {
         private const string CommittedFilePath = "Assets/_Project/Data/Server/ServerConfig.json";
 
+        // The Dodge object holds only numbers, so it ends at its first closing brace.
+        private const string DodgeSectionPattern = @"""Dodge""\s*:\s*\{[^}]*\}";
+
         [Test]
         public void TryParse_MissingCombatSection_IsRejectedNamingTheKey()
         {
@@ -76,6 +79,59 @@ namespace ProjectS.Tests.EditMode.Configuration
             );
         }
 
+        [Test]
+        public void TryParse_MissingDodgeSection_IsRejectedNamingTheKey()
+        {
+            // GIVEN
+            string text = Regex.Replace(
+                File.ReadAllText(CommittedFilePath),
+                DodgeSectionPattern + @",\s*",
+                string.Empty
+            );
+            var errors = new List<string>();
+
+            // WHEN
+            bool isValid = ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            ConfigSchemaAssert.IsRejectedNamingTheKey(isValid, errors, "Combat.Dodge");
+        }
+
+        [TestCase("InvulnerabilityMilliseconds", "0", "Combat.Dodge.InvulnerabilityMilliseconds")]
+        [TestCase("InvulnerabilityMilliseconds", "1001", "Combat.Dodge.InvulnerabilityMilliseconds")]
+        [TestCase("DistanceMeters", "0", "Combat.Dodge.DistanceMeters")]
+        [TestCase("DistanceMeters", "-1.5", "Combat.Dodge.DistanceMeters")]
+        public void TryParse_DodgeValueOutOfRange_IsRejectedNamingTheKey(string field, string value, string key)
+        {
+            // GIVEN
+            string text = CommittedTextWithDodge(field, value);
+            var errors = new List<string>();
+
+            // WHEN
+            bool isValid = ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            ConfigSchemaAssert.IsRejectedNamingTheKey(isValid, errors, key);
+        }
+
+        [Test]
+        public void TryParse_InvulnerabilityEqualToTheDodgeCooldown_IsAccepted()
+        {
+            // GIVEN
+            string text = CommittedTextWithDodge("InvulnerabilityMilliseconds", "1000");
+            var errors = new List<string>();
+
+            // WHEN
+            ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            Assert.That(
+                errors,
+                Is.Empty,
+                "An invulnerability as long as the 1000 ms dodge cooldown lets the next dodge start as it ends."
+            );
+        }
+
         [TestCase("MaximumTargets", 0, "Combat.BasicAttack.MaximumTargets")]
         [TestCase("Damage", 0, "Combat.BasicAttack.Damage")]
         [TestCase("ReachMeters", -1, "Combat.BasicAttack.ReachMeters")]
@@ -97,12 +153,27 @@ namespace ProjectS.Tests.EditMode.Configuration
             ConfigSchemaAssert.IsRejectedNamingTheKey(isValid, errors, key);
         }
 
-        // Every combat key appears once in the file, so its name alone finds the value to replace.
+        // A key's first appearance in the file is the one replaced. The basic attack comes before the dodge, so a name
+        // both sections use (CooldownMilliseconds) reaches the basic attack's; the dodge's go through
+        // CommittedTextWithDodge.
         private static string CommittedTextWith(string field, int value)
         {
             string text = File.ReadAllText(CommittedFilePath);
             string replacement = $"\"{field}\": {value.ToString(CultureInfo.InvariantCulture)}";
-            return Regex.Replace(text, $"\"{field}\"\\s*:\\s*[^,\\r\\n}}]+", replacement);
+            return new Regex(ValuePattern(field)).Replace(text, replacement, 1);
+        }
+
+        private static string CommittedTextWithDodge(string field, string value)
+        {
+            string text = File.ReadAllText(CommittedFilePath);
+            Match dodge = Regex.Match(text, DodgeSectionPattern);
+            string section = Regex.Replace(dodge.Value, ValuePattern(field), $"\"{field}\": {value}");
+            return text[..dodge.Index] + section + text[(dodge.Index + dodge.Length)..];
+        }
+
+        private static string ValuePattern(string field)
+        {
+            return $"\"{field}\"\\s*:\\s*[^,\\r\\n}}]+";
         }
 
         private static string CommittedTextWithoutCombat()
