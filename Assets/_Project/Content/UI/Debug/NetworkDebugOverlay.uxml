@@ -1,0 +1,17 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:Style src="NetworkDebugOverlay.uss" />
+  <ui:VisualElement class="network-debug" picking-mode="Ignore">
+    <ui:VisualElement class="network-debug__row" picking-mode="Ignore">
+      <ui:Label class="network-debug__name" text="Connection" picking-mode="Ignore" />
+      <ui:Label name="connection-state" class="network-debug__value" text="Disconnected" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:VisualElement class="network-debug__row" picking-mode="Ignore">
+      <ui:Label class="network-debug__name" text="Round trip" picking-mode="Ignore" />
+      <ui:Label name="round-trip-time" class="network-debug__value" text="--" picking-mode="Ignore" />
+    </ui:VisualElement>
+    <ui:VisualElement class="network-debug__row" picking-mode="Ignore">
+      <ui:Label class="network-debug__name" text="Tick" picking-mode="Ignore" />
+      <ui:Label name="tick" class="network-debug__value" text="--" picking-mode="Ignore" />
+    </ui:VisualElement>
+  </ui:VisualElement>
+</ui:UXML>

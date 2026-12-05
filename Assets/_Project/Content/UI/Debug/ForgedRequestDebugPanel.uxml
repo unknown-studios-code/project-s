@@ -1,0 +1,11 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:Style src="ForgedRequestDebugPanel.uss" />
+  <ui:VisualElement class="forged-request">
+    <ui:Label class="forged-request__title" text="Forged requests" />
+    <ui:Button name="forge-move" class="forged-request__button" text="Move above full speed" />
+    <ui:Button name="forge-attack-on-cooldown" class="forged-request__button" text="Attack during cooldown" />
+    <ui:Button name="forge-attack-from-future" class="forged-request__button" text="Attack with a future tick" />
+    <ui:Button name="forge-dodge-on-cooldown" class="forged-request__button" text="Dodge during cooldown" />
+    <ui:Label name="forged-request-status" class="forged-request__status" text="--" />
+  </ui:VisualElement>
+</ui:UXML>
