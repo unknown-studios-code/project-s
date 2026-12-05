@@ -12,9 +12,9 @@ using ProjectS.Simulation.Combat;
 namespace ProjectS.Client.Characters
 {
     /// <summary>
-    /// Gives every character this client sees the movement and attack rules the server sent, and gives the character
-    /// the local player owns its input, its attack controller and the camera. A character spawned before the settings
-    /// arrive waits for them, and the owned one sends no input until it has both.
+    /// Gives every character this client sees the movement, attack and dodge rules the server sent, and gives the
+    /// character the local player owns its combat controller, which is also its movement input, and the camera. A
+    /// character spawned before the settings arrive waits for them, and the owned one sends no input until it has both.
     /// </summary>
     internal sealed class LocalCharacterBinder : IDisposable
     {
@@ -24,8 +24,9 @@ namespace ProjectS.Client.Characters
         private readonly CharacterCameraRig _cameraRig;
         private MovementRules? _movementRules;
         private AttackRules? _attackRules;
+        private DodgeRules? _dodgeRules;
         private PlayerCharacter _ownedCharacter;
-        private LocalAttackController _attackController;
+        private LocalCombatController _combatController;
 
         public LocalCharacterBinder(
             ClientManager clientManager,
@@ -50,13 +51,14 @@ namespace ProjectS.Client.Characters
             _clientManager.Objects.OnSpawnedAdd -= OnClientObjectsSpawnedAdd;
             _clientManager.Objects.OnSpawnedRemove -= OnClientObjectsSpawnedRemove;
             _clientManager.Objects.OnSpawnedClear -= OnClientObjectsSpawnedClear;
-            StopAttackController();
+            StopCombatController();
         }
 
         private void OnPredictionSettingsBroadcastReceived(PredictionSettingsBroadcast settings, Channel channel)
         {
             _movementRules = new MovementRules(settings.ToMovementSettings());
             _attackRules = new AttackRules(settings.ToAttackTimings());
+            _dodgeRules = new DodgeRules(settings.ToDodgeDefinition());
 
             // Characters already spawned (other players, or this player's own) were waiting for the settings.
             foreach (NetworkObject spawned in _clientManager.Objects.Spawned.Values)
@@ -93,18 +95,22 @@ namespace ProjectS.Client.Characters
                 return;
             }
 
-            character.Movement.SetMovementRules(_movementRules.Value);
+            character.Movement.SetMovementRules(_movementRules.Value, _dodgeRules.Value);
             character.Combat.SetAttackRules(_attackRules.Value);
+            character.Combat.SetDodgeRules(_dodgeRules.Value);
             if (character == _ownedCharacter)
             {
-                character.Movement.SetInputProvider(_inputProvider);
-                StopAttackController();
-                _attackController = new LocalAttackController(
+                StopCombatController();
+                _combatController = new LocalCombatController(
                     character,
                     _inputProvider,
                     _attackRules.Value,
+                    _dodgeRules.Value,
                     _timeManager
                 );
+
+                // The movement reads the player's input through the controller, which drops the dodges it refuses.
+                character.Movement.SetInputProvider(_combatController);
             }
         }
 
@@ -123,19 +129,20 @@ namespace ProjectS.Client.Characters
             ForgetOwnedCharacter();
             _movementRules = null;
             _attackRules = null;
+            _dodgeRules = null;
         }
 
         private void ForgetOwnedCharacter()
         {
             _ownedCharacter = null;
-            StopAttackController();
+            StopCombatController();
             _cameraRig.StopFollowing();
         }
 
-        private void StopAttackController()
+        private void StopCombatController()
         {
-            _attackController?.Dispose();
-            _attackController = null;
+            _combatController?.Dispose();
+            _combatController = null;
         }
     }
 }

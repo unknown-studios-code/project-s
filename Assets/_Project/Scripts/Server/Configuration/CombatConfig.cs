@@ -4,13 +4,16 @@ using UnityEngine;
 namespace ProjectS.Server.Configuration
 {
     /// <summary>
-    /// The Combat section: the basic attack, health, how far back the server rewinds a hit, how often a character may
-    /// ask to attack and how long death lasts. Everything here stays on the server except the attack timings.
+    /// The Combat section: the basic attack, the dodge, health, how far back the server rewinds a hit, how often a
+    /// character may ask to attack and how long death lasts. Everything here stays on the server except the attack
+    /// timings and the dodge.
     /// </summary>
     [Serializable]
     internal struct CombatConfig
     {
         public BasicAttackConfig BasicAttack;
+
+        public DodgeConfig Dodge;
 
         [Tooltip("Health at spawn and respawn, in hit points. At least 1; 100 is the starting point.")]
         public int MaximumHealth;

@@ -18,5 +18,8 @@ namespace ProjectS.Simulation.Combat
 
         /// <summary>The hitbox has closed and the character is recovering from the swing.</summary>
         Recovery = 3,
+
+        /// <summary>The character is dashing away and server hits do not count; it lasts the invulnerability window.</summary>
+        Dodge = 4,
     }
 }

@@ -23,6 +23,11 @@
       "HeightMeters": 2,
       "MaximumTargets": 5
     },
+    "Dodge": {
+      "InvulnerabilityMilliseconds": 350,
+      "CooldownMilliseconds": 1000,
+      "DistanceMeters": 4
+    },
     "MaximumHealth": 100,
     "MaximumRewindMilliseconds": 300,
     "MaximumAttackRequestsPerSecond": 5,

@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using ProjectS.Client.UI.Debug;
 using ProjectS.Shared.Characters;
@@ -44,6 +45,24 @@ namespace ProjectS.Tests.EditMode.UI
                 (next.DirectionX, next.DirectionZ, next.AimYaw),
                 Is.EqualTo((_realRequest.DirectionX, _realRequest.DirectionZ, _realRequest.AimYaw)),
                 "Only one tick is forged; the player's own input must come back on the next tick."
+            );
+        }
+
+        [Test]
+        public void GetMoveRequest_DodgeThenOneOnCooldownQueued_AsksForADodgeOnTheNextTickAndAgainAfterTheDelay()
+        {
+            // GIVEN
+            var provider = new ForgedMoveInputProvider(new FixedInputProvider());
+            provider.QueueDodgeThenOneOnCooldown(ticksBetween: 3);
+
+            // WHEN
+            bool[] dodges = Enumerable.Range(0, 6).Select(_ => provider.GetMoveRequest().IsDodgePressed).ToArray();
+
+            // THEN
+            Assert.That(
+                dodges,
+                Is.EqualTo(new[] { true, false, false, true, false, false }),
+                "The first dodge goes on the next tick and the forged one 3 ticks later, each on one tick only."
             );
         }
 

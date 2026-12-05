@@ -10,7 +10,9 @@ namespace ProjectS.Shared.Characters
         /// <summary>Gets the movement wanted for the tick being built.</summary>
         /// <returns>
         /// The request, built with <see cref="MoveInputQuantization.ToRequest"/> so it never asks for more than full
-        /// speed. Zero direction holds the character in place; the yaw is always applied.
+        /// speed. Zero direction holds the character in place; the yaw is always applied. It asks for a dodge
+        /// (<see cref="MoveRequest.WithDodge"/>) on the one tick after a Dodge press, never while the key is held;
+        /// the press is then used up, like an attack press.
         /// </returns>
         public MoveRequest GetMoveRequest();
 

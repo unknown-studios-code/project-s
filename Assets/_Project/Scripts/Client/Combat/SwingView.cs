@@ -11,7 +11,7 @@ namespace ProjectS.Client.Combat
     /// Placeholder presentation of a swing: shows a mesh of the hitbox in front of the character, turned to the
     /// attack's aim, from the moment the attack starts on this client until its Active state ends. It follows the
     /// states the attack rules reach on this client's ticks, so it shows the same windows the server decides with.
-    /// A refused attack hides it at once.
+    /// A refused attack hides it at once, and so does a dodge, which cancels a swing in its Windup.
     /// </summary>
     public sealed class SwingView : MonoBehaviour
     {
@@ -37,6 +37,7 @@ namespace ProjectS.Client.Combat
         {
             _combat.AttackStarted += OnCombatAttackStarted;
             _combat.AttackRejected += OnCombatAttackRejected;
+            _combat.DodgeStarted += OnCombatDodgeStarted;
             Hide();
         }
 
@@ -65,6 +66,7 @@ namespace ProjectS.Client.Combat
         {
             _combat.AttackStarted -= OnCombatAttackStarted;
             _combat.AttackRejected -= OnCombatAttackRejected;
+            _combat.DodgeStarted -= OnCombatDodgeStarted;
             Hide();
         }
 
@@ -87,6 +89,12 @@ namespace ProjectS.Client.Combat
         {
             // Every reason means the same here: the server never started the swing this view shows.
             _ = reason;
+            Hide();
+        }
+
+        private void OnCombatDodgeStarted()
+        {
+            // Dodge is refused during Active, so a swing still shown is in its Windup: the dodge cancelled it.
             Hide();
         }
 

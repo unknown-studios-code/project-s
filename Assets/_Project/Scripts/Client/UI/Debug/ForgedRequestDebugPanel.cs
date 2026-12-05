@@ -12,9 +12,9 @@ namespace ProjectS.Client.UI.Debug
 {
     /// <summary>
     /// Lets the developer send, in development builds, a request a modified client could send, to watch the server
-    /// reject it in Multiplayer Play Mode. A forged move goes through the owned character's own input path and a
-    /// forged attack through its own <see cref="CharacterCombat.RequestAttack"/>, so each reaches the server exactly as
-    /// a real one would. It sits on a client-only object of the bootstrap scene; no client code references it.
+    /// reject it in Multiplayer Play Mode. A forged move or dodge goes through the owned character's own input path and
+    /// a forged attack through its own <see cref="CharacterCombat.RequestAttack"/>, so each reaches the server exactly
+    /// as a real one would. It sits on a client-only object of the bootstrap scene; no client code references it.
     /// </summary>
     public sealed class ForgedRequestDebugPanel : MonoBehaviour
     {
@@ -49,6 +49,7 @@ namespace ProjectS.Client.UI.Debug
             _view.ForgeMoveClicked += OnViewForgeMoveClicked;
             _view.ForgeAttackOnCooldownClicked += OnViewForgeAttackOnCooldownClicked;
             _view.ForgeAttackFromFutureClicked += OnViewForgeAttackFromFutureClicked;
+            _view.ForgeDodgeOnCooldownClicked += OnViewForgeDodgeOnCooldownClicked;
             TimeManager.OnTick += OnTimeManagerTick;
         }
 
@@ -57,6 +58,7 @@ namespace ProjectS.Client.UI.Debug
             _view.ForgeMoveClicked -= OnViewForgeMoveClicked;
             _view.ForgeAttackOnCooldownClicked -= OnViewForgeAttackOnCooldownClicked;
             _view.ForgeAttackFromFutureClicked -= OnViewForgeAttackFromFutureClicked;
+            _view.ForgeDodgeOnCooldownClicked -= OnViewForgeDodgeOnCooldownClicked;
             TimeManager.OnTick -= OnTimeManagerTick;
             _view.Dispose();
             _cooldownAttacker = null;
@@ -131,6 +133,30 @@ namespace ProjectS.Client.UI.Debug
             var futureView = new PreciseTick(real.ViewTick.Tick + FutureViewTicks, real.ViewTick.PercentAsByte);
             combat.RequestAttack(new AttackRequest(futureView, real.AimYaw));
             _presenter.ShowForgedAttackSent(TimeManager.Tick, AttackRejectionReason.TickInFuture);
+        }
+
+        // A dodge goes first, through the same forged input path, and the forged one follows once that dodge's window
+        // has ended but its cooldown has not, the only ticks the server refuses as OnCooldown rather than WrongState.
+        // The owner predicts both, so the second dash shows the reconcile pulling the character back.
+        private void OnViewForgeDodgeOnCooldownClicked()
+        {
+            PlayerCharacter ownedCharacter = FindOwnedCharacter();
+            if (ownedCharacter == null || !ownedCharacter.Combat.DodgeRules.HasValue)
+            {
+                _presenter.ShowNoOwnedCharacter();
+                return;
+            }
+
+            DodgeDefinition dodge = ownedCharacter.Combat.DodgeRules.Value.Definition;
+            if (dodge.CooldownTicks <= dodge.InvulnerabilityTicks)
+            {
+                _presenter.ShowNoDodgeCooldownWindow();
+                return;
+            }
+
+            ownedCharacter.Movement.SetInputProvider(_forgedInput);
+            _forgedInput.QueueDodgeThenOneOnCooldown((dodge.InvulnerabilityTicks + dodge.CooldownTicks) / 2);
+            _presenter.ShowDodgeOnCooldownQueued(TimeManager.Tick);
         }
 
         private PlayerCharacter FindOwnedCharacter()

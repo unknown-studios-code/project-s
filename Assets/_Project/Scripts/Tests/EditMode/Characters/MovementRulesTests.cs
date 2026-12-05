@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using ProjectS.Simulation.Characters;
+using ProjectS.Simulation.Combat;
 
 namespace ProjectS.Tests.EditMode.Characters
 {
@@ -12,6 +13,9 @@ namespace ProjectS.Tests.EditMode.Characters
         private const float Tolerance = 1e-6f;
 
         private static readonly MovementRules _rules = new(new MovementSettings(SpeedMetersPerSecond, ToleranceRatio));
+
+        // A 4 m dash over 11 ticks: about 0.36 m per tick, twice the running limit.
+        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, 11, 4f));
 
         [Test]
         public void GetDisplacement_ZeroInput_IsZero()
@@ -106,6 +110,36 @@ namespace ProjectS.Tests.EditMode.Characters
 
             // THEN
             Assert.That(check.IsAllowed, Is.True, "A tick that moves exactly speed x tick x tolerance is legal.");
+        }
+
+        [Test]
+        public void CheckDashDisplacement_DashStepDuringADodge_IsAllowed()
+        {
+            // GIVEN
+            var dashStep = new System.Numerics.Vector2(_dodgeRules.DashMetersPerTick, 0f);
+
+            // WHEN
+            MoveCheck check = _rules.CheckDashDisplacement(dashStep, _dodgeRules.DashMetersPerTick);
+
+            // THEN
+            Assert.That(check.IsAllowed, Is.True, "A tick of a dodge's dash may move the dash's step.");
+        }
+
+        [Test]
+        public void CheckDisplacement_DashStepOutsideADodge_IsRejectedAsDisplacementAboveLimit()
+        {
+            // GIVEN
+            var dashStep = new System.Numerics.Vector2(_dodgeRules.DashMetersPerTick, 0f);
+
+            // WHEN
+            MoveCheck check = _rules.CheckDisplacement(dashStep, TickDeltaSeconds);
+
+            // THEN
+            Assert.That(
+                check.Reason,
+                Is.EqualTo(MoveRejectionReason.DisplacementAboveLimit),
+                "A dash's step without a dodge is faster than running allows and must be rejected."
+            );
         }
 
         [Test]

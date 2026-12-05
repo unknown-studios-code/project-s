@@ -61,6 +61,24 @@ namespace ProjectS.Tests.EditMode.Networking
             );
         }
 
+        [Test]
+        public void ToDodgeDefinition_BroadcastFromTheCommittedConfig_CarriesTheServersDodge()
+        {
+            // GIVEN
+            ServerConfig config = LoadCommittedConfig();
+            DodgeDefinition serverDodge = config.Combat.Dodge.ToDefinition(ThirtyTicksPerSecond);
+
+            // WHEN
+            var clientDodge = CreateBroadcast(config).ToDodgeDefinition();
+
+            // THEN
+            Assert.That(
+                (clientDodge.CooldownTicks, clientDodge.InvulnerabilityTicks, clientDodge.DistanceMeters),
+                Is.EqualTo((serverDodge.CooldownTicks, serverDodge.InvulnerabilityTicks, serverDodge.DistanceMeters)),
+                "A client must predict dodges with the cooldown, invulnerability and dash distance the server decides with."
+            );
+        }
+
         private static ServerConfig LoadCommittedConfig()
         {
             ServerConfigParser.TryParse(
@@ -75,7 +93,8 @@ namespace ProjectS.Tests.EditMode.Networking
         {
             return new PredictionSettingsBroadcast(
                 config.Movement.ToSettings(),
-                config.Combat.BasicAttack.ToTimings(ThirtyTicksPerSecond)
+                config.Combat.BasicAttack.ToTimings(ThirtyTicksPerSecond),
+                config.Combat.Dodge.ToDefinition(ThirtyTicksPerSecond)
             );
         }
     }

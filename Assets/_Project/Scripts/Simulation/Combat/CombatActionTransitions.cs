@@ -3,7 +3,9 @@ namespace ProjectS.Simulation.Combat
     /// <summary>
     /// The transition table of the combat action states, shared by the server's decisions and the client's
     /// presentation: Idle and attack input lead to Windup, the end of Windup to Active, the end of Active to Recovery
-    /// and the end of Recovery to Idle. Every other pair is refused.
+    /// and the end of Recovery to Idle. Dodge input leads to Dodge from Idle, Windup and Recovery (cancelling the
+    /// swing) but not from Active, and the end of the dodge's invulnerability leads back to Idle. Every other pair is
+    /// refused. This is the M0 subset of the GDD's action diagram.
     /// </summary>
     public static class CombatActionTransitions
     {
@@ -22,6 +24,10 @@ namespace ProjectS.Simulation.Combat
                 (CombatActionState.Windup, CombatActionTrigger.WindupEnd) => (true, CombatActionState.Active),
                 (CombatActionState.Active, CombatActionTrigger.ActiveEnd) => (true, CombatActionState.Recovery),
                 (CombatActionState.Recovery, CombatActionTrigger.RecoveryEnd) => (true, CombatActionState.Idle),
+                (CombatActionState.Idle, CombatActionTrigger.DodgeInput) => (true, CombatActionState.Dodge),
+                (CombatActionState.Windup, CombatActionTrigger.DodgeInput) => (true, CombatActionState.Dodge),
+                (CombatActionState.Recovery, CombatActionTrigger.DodgeInput) => (true, CombatActionState.Dodge),
+                (CombatActionState.Dodge, CombatActionTrigger.DodgeEnd) => (true, CombatActionState.Idle),
                 _ => (false, state),
             };
 

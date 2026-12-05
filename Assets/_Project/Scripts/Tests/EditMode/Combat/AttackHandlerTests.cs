@@ -25,6 +25,9 @@ namespace ProjectS.Tests.EditMode.Combat
 
         // Windup 8, active 3, recovery 11: idle again 22 ticks after the start, on cooldown until 30.
         private static readonly AttackTimings _timings = new(8, 3, 11, 30);
+
+        // Invulnerable for 11 ticks, on cooldown for 30.
+        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, 11, 4f));
         private static readonly CharacterId _attacker = new(42);
 
         private CombatTimelineRegistry _combatants;
@@ -49,9 +52,10 @@ namespace ProjectS.Tests.EditMode.Combat
                 Capacity
             );
             var attack = new AttackDefinition(_timings, 2f, 1f, 2f, 10, 5);
-            _hitResolver = new HitResolver(_combatants, _validator, respawner, attack, Capacity);
+            _hitResolver = new HitResolver(_combatants, _validator, respawner, attack, _dodgeRules, Capacity);
             _handler = new AttackHandler(
                 new AttackRules(_timings),
+                _dodgeRules,
                 _combatants,
                 new RequestRateLimiter(MaximumRequestsPerWindow, RateWindowTicks, Capacity),
                 _hitResolver,
@@ -230,6 +234,25 @@ namespace ProjectS.Tests.EditMode.Combat
 
             // THEN
             AssertRejectedWithoutChange(rejection, AttackRejectionReason.StaleTick, ServerTick);
+        }
+
+        [Test]
+        public void Handle_AfterADodgeEnded_IsAccepted()
+        {
+            // GIVEN
+            _handler.Add(_attacker, new FakeDamageable(100));
+            _combatants.SetTimeline(_attacker, _dodgeRules.StartDodge(default, ServerTick));
+            const uint afterDodgeTick = ServerTick + 11;
+
+            // WHEN
+            AttackRejectionReason rejection = _handler.Handle(Receipt(afterDodgeTick), Request(afterDodgeTick - 5));
+
+            // THEN
+            Assert.That(
+                rejection,
+                Is.EqualTo(AttackRejectionReason.None),
+                "Once the 11-tick dodge has ended the character is idle again and may attack."
+            );
         }
 
         private static AttackReceipt Receipt(uint tick)

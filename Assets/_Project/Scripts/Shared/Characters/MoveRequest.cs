@@ -4,9 +4,9 @@ using ProjectS.Simulation.Characters;
 namespace ProjectS.Shared.Characters
 {
     /// <summary>
-    /// The movement a character's owner asks for in one tick: a direction on the ground plane and the yaw to face,
-    /// quantized by <see cref="MoveInputQuantization"/>. It carries intent only, never a position; the server moves the
-    /// character with its own speed.
+    /// The movement a character's owner asks for in one tick: a direction on the ground plane, the yaw to face and
+    /// whether to dodge, quantized by <see cref="MoveInputQuantization"/>. It carries intent only, never a position;
+    /// the server moves the character with its own speed and decides whether the dodge starts.
     /// </summary>
     public struct MoveRequest : IReplicateData
     {
@@ -25,9 +25,12 @@ namespace ProjectS.Shared.Characters
         /// </summary>
         public ushort AimYaw;
 
+        /// <summary>The actions the tick asks for besides moving; any value is valid, and unknown bits are ignored.</summary>
+        public MoveActions Actions;
+
         private uint _tick;
 
-        /// <summary>Initializes a new instance of the <see cref="MoveRequest"/> struct.</summary>
+        /// <summary>Initializes a new instance of the <see cref="MoveRequest"/> struct, with no dodge.</summary>
         /// <param name="directionX">The wanted direction along world X, in input units.</param>
         /// <param name="directionZ">The wanted direction along world Z, in input units.</param>
         /// <param name="aimYaw">The yaw to face, as <see cref="MoveInputQuantization.QuantizeYaw"/> encodes it.</param>
@@ -36,7 +39,32 @@ namespace ProjectS.Shared.Characters
             DirectionX = directionX;
             DirectionZ = directionZ;
             AimYaw = aimYaw;
+            Actions = MoveActions.None;
             _tick = 0;
+        }
+
+        /// <summary>
+        /// Gets whether the tick asks for a dodge: it dashes from this tick, in the direction of the input or backward
+        /// from the aim when there is none, once the server accepts it.
+        /// </summary>
+        public readonly bool IsDodgePressed => (Actions & MoveActions.Dodge) != 0;
+
+        /// <summary>Gets the same request asking for a dodge too.</summary>
+        /// <returns>A copy with <see cref="MoveActions.Dodge"/> set.</returns>
+        public readonly MoveRequest WithDodge()
+        {
+            MoveRequest request = this;
+            request.Actions |= MoveActions.Dodge;
+            return request;
+        }
+
+        /// <summary>Gets the same request without its dodge, for a press the owner's combat state refuses.</summary>
+        /// <returns>A copy with <see cref="MoveActions.Dodge"/> cleared.</returns>
+        public readonly MoveRequest WithoutDodge()
+        {
+            MoveRequest request = this;
+            request.Actions &= ~MoveActions.Dodge;
+            return request;
         }
 
         /// <inheritdoc/>

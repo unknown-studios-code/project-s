@@ -21,7 +21,9 @@ namespace ProjectS.Tests.EditMode.Configuration
         private const string CombatSection =
             "\"Combat\":{{\"BasicAttack\":{{\"WindupMilliseconds\":250,\"ActiveMilliseconds\":100,"
             + "\"RecoveryMilliseconds\":350,\"CooldownMilliseconds\":800,\"Damage\":10,\"ReachMeters\":2,"
-            + "\"RadiusMeters\":1,\"HeightMeters\":2,\"MaximumTargets\":5}},\"MaximumHealth\":100,"
+            + "\"RadiusMeters\":1,\"HeightMeters\":2,\"MaximumTargets\":5}},"
+            + "\"Dodge\":{{\"InvulnerabilityMilliseconds\":350,\"CooldownMilliseconds\":1000,\"DistanceMeters\":4}},"
+            + "\"MaximumHealth\":100,"
             + "\"MaximumRewindMilliseconds\":300,\"MaximumAttackRequestsPerSecond\":5,\"RespawnMilliseconds\":3000}}";
 
         private const string ConfigTemplate =

@@ -7,7 +7,9 @@ using FishNet.Transporting;
 using ProjectS.Server.Combat;
 using ProjectS.Server.Networking;
 using ProjectS.Shared.Characters;
+using ProjectS.Shared.Combat;
 using ProjectS.Simulation.Characters;
+using ProjectS.Simulation.Combat;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -28,6 +30,8 @@ namespace ProjectS.Server.Characters
         private readonly IMovementValidator _movementValidator;
         private readonly MovementRules _movementRules;
         private readonly AttackHandler _attackHandler;
+        private readonly IDodgeValidator _dodgeValidator;
+        private readonly DodgeRules _dodgeRules;
         private readonly ArenaCharacters _arenaCharacters;
         private readonly int _maximumHealth;
         private readonly CharacterIdAllocator _characterIds = new();
@@ -42,6 +46,8 @@ namespace ProjectS.Server.Characters
             IMovementValidator movementValidator,
             MovementRules movementRules,
             AttackHandler attackHandler,
+            IDodgeValidator dodgeValidator,
+            DodgeRules dodgeRules,
             ArenaCharacters arenaCharacters,
             int maximumHealth
         )
@@ -54,6 +60,8 @@ namespace ProjectS.Server.Characters
             _movementValidator = movementValidator;
             _movementRules = movementRules;
             _attackHandler = attackHandler;
+            _dodgeValidator = dodgeValidator;
+            _dodgeRules = dodgeRules;
             _arenaCharacters = arenaCharacters;
             _maximumHealth = maximumHealth;
 
@@ -90,6 +98,7 @@ namespace ProjectS.Server.Characters
             PlayerCharacter character = instance.GetComponent<PlayerCharacter>();
             character.Bind(_characterIds.Allocate(), _movementValidator, _movementRules);
             character.BindCombat(_attackHandler, _maximumHealth);
+            character.BindDodge(_dodgeValidator, _dodgeRules);
             _attackHandler.Add(character.Id, character.Health);
             _arenaCharacters.Add(character);
             _networkManager.ServerManager.Spawn(instance, connection, _arenaScene);

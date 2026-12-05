@@ -15,10 +15,15 @@ namespace ProjectS.Server.Networking
         private readonly ServerManager _serverManager;
         private readonly PredictionSettingsBroadcast _broadcast;
 
-        public PredictionSettingsSender(ServerManager serverManager, MovementSettings movement, AttackTimings attack)
+        public PredictionSettingsSender(
+            ServerManager serverManager,
+            MovementSettings movement,
+            AttackTimings attack,
+            DodgeDefinition dodge
+        )
         {
             _serverManager = serverManager;
-            _broadcast = new PredictionSettingsBroadcast(movement, attack);
+            _broadcast = new PredictionSettingsBroadcast(movement, attack, dodge);
         }
 
         public void SendTo(NetworkConnection connection)

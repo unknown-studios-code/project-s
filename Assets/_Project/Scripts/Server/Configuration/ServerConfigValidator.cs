@@ -39,6 +39,8 @@ namespace ProjectS.Server.Configuration
 
         private const string BasicAttackKey = CombatKey + nameof(CombatConfig.BasicAttack) + ".";
 
+        private const string DodgeKey = CombatKey + nameof(CombatConfig.Dodge) + ".";
+
         private const string GreaterThanZero = "greater than 0";
 
         private const string AtLeastOne = "at least 1";
@@ -50,6 +52,7 @@ namespace ProjectS.Server.Configuration
             ValidateCombat(config.Combat, errors);
             ValidateBasicAttackTimings(config.Combat.BasicAttack, errors);
             ValidateBasicAttackHits(config.Combat.BasicAttack, errors);
+            ValidateDodge(config.Combat.Dodge, errors);
         }
 
         private static void ValidateNetwork(NetworkConfig network, ICollection<string> errors)
@@ -173,6 +176,31 @@ namespace ProjectS.Server.Configuration
             {
                 string key = BasicAttackKey + nameof(BasicAttackConfig.MaximumTargets);
                 errors.Add(OutOfRange(key, attack.MaximumTargets, AtLeastOne));
+            }
+        }
+
+        private static void ValidateDodge(DodgeConfig dodge, ICollection<string> errors)
+        {
+            AddIfNotPositive(
+                DodgeKey + nameof(DodgeConfig.InvulnerabilityMilliseconds),
+                dodge.InvulnerabilityMilliseconds,
+                errors
+            );
+
+            // A window longer than the cooldown would let a second dodge start inside the first one's protection.
+            if (dodge.InvulnerabilityMilliseconds > dodge.CooldownMilliseconds)
+            {
+                string key = DodgeKey + nameof(DodgeConfig.InvulnerabilityMilliseconds);
+                string allowed = FormattableString.Invariant(
+                    $"at most {dodge.CooldownMilliseconds}, the dodge cooldown"
+                );
+                errors.Add(OutOfRange(key, dodge.InvulnerabilityMilliseconds, allowed));
+            }
+
+            if (dodge.DistanceMeters <= 0f)
+            {
+                string key = DodgeKey + nameof(DodgeConfig.DistanceMeters);
+                errors.Add(OutOfRange(key, dodge.DistanceMeters, GreaterThanZero));
             }
         }
 

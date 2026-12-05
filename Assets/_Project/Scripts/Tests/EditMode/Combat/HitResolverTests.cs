@@ -18,11 +18,15 @@ namespace ProjectS.Tests.EditMode.Combat
         private const int FullHealth = 100;
         private const uint HitTick = 1008;
         private const uint RespawnTicks = 90;
+        private const uint InvulnerabilityTicks = 11;
 
         private static readonly CharacterId _attacker = new(1);
         private static readonly CharacterId _first = new(2);
         private static readonly CharacterId _second = new(3);
         private static readonly CharacterId _third = new(4);
+
+        // Invulnerable for 11 ticks, on cooldown for 30.
+        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, InvulnerabilityTicks, 4f));
 
         private CombatTimelineRegistry _combatants;
         private FakeHitValidator _validator;
@@ -41,7 +45,7 @@ namespace ProjectS.Tests.EditMode.Combat
                 Capacity
             );
             var attack = new AttackDefinition(new AttackTimings(8, 3, 11, 30), 2f, 1f, 2f, Damage, MaximumTargets);
-            _resolver = new HitResolver(_combatants, _validator, _respawner, attack, Capacity);
+            _resolver = new HitResolver(_combatants, _validator, _respawner, attack, _dodgeRules, Capacity);
         }
 
         [Test]
@@ -100,12 +104,18 @@ namespace ProjectS.Tests.EditMode.Combat
             Assert.That(attacker.Health, Is.EqualTo(FullHealth), "An attacker never hits itself.");
         }
 
-        [Test]
-        public void ResolveDueHits_DeadTarget_IsSkippedWithoutUsingATargetSlot()
+        // A dead target whose last dodge ended long ago, and a living one dodging on the hit tick.
+        [TestCase(0, HitTick - 100)]
+        [TestCase(FullHealth, HitTick)]
+        public void ResolveDueHits_DeadOrDodgingTarget_IsSkippedWithoutUsingATargetSlot(
+            int firstHealth,
+            uint firstDodgeStartTick
+        )
         {
             // GIVEN
             AddCharacter(_attacker, FullHealth);
-            AddCharacter(_first, 0);
+            AddCharacter(_first, firstHealth);
+            StartDodge(_first, firstDodgeStartTick);
             FakeDamageable second = AddCharacter(_second, FullHealth);
             FakeDamageable third = AddCharacter(_third, FullHealth);
             _validator.SetTargets(_attacker, new[] { _first, _second, _third });
@@ -118,7 +128,7 @@ namespace ProjectS.Tests.EditMode.Combat
             Assert.That(
                 (second.Health, third.Health),
                 Is.EqualTo((FullHealth - Damage, FullHealth - Damage)),
-                "A dead target is skipped, so the two living ones behind it are the swing's two targets."
+                "A dead or dodging target is skipped, so the two living ones behind it are the swing's two targets."
             );
         }
 
@@ -243,11 +253,42 @@ namespace ProjectS.Tests.EditMode.Combat
             );
         }
 
+        // The dodge's last invulnerable tick is the hit tick, then the hit tick is the first tick after the window.
+        [TestCase(InvulnerabilityTicks - 1, FullHealth)]
+        [TestCase(InvulnerabilityTicks, FullHealth - Damage)]
+        public void ResolveDueHits_TargetDodgedTicksBeforeTheHit_AbsorbsItOnlyInsideTheWindow(
+            uint ticksBeforeHit,
+            int expectedHealth
+        )
+        {
+            // GIVEN
+            AddCharacter(_attacker, FullHealth);
+            FakeDamageable target = AddCharacter(_first, FullHealth);
+            StartDodge(_first, HitTick - ticksBeforeHit);
+            _validator.SetTargets(_attacker, new[] { _first });
+            ScheduleHit(_attacker);
+
+            // WHEN
+            _resolver.ResolveDueHits(HitTick);
+
+            // THEN
+            Assert.That(
+                target.Health,
+                Is.EqualTo(expectedHealth),
+                "A hit on the last of the target's 11 invulnerable ticks is absorbed; one on the first tick after lands."
+            );
+        }
+
         private FakeDamageable AddCharacter(CharacterId character, int health)
         {
             var damageable = new FakeDamageable(health);
             _combatants.Add(character, damageable);
             return damageable;
+        }
+
+        private void StartDodge(CharacterId character, uint tick)
+        {
+            _combatants.SetTimeline(character, _dodgeRules.StartDodge(default, tick));
         }
 
         private void ScheduleHit(CharacterId attacker)

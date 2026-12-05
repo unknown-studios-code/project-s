@@ -21,5 +21,14 @@ namespace ProjectS.Shared.Characters
         /// <param name="displacement">The world-space change of position over the tick, in meters.</param>
         /// <returns>Allowed, or why the character must go back to where the tick started.</returns>
         public MoveCheck ValidateDisplacement(MovementTick tick, Vector3 displacement);
+
+        /// <summary>
+        /// Validates how far a tick of a dodge's dash moved the character, after the tick ran. A dash replaces running,
+        /// so the limit is the dash's step instead of the running speed.
+        /// </summary>
+        /// <param name="tick">The character, tick and replicate state of the movement.</param>
+        /// <param name="displacement">The world-space change of position over the tick, in meters.</param>
+        /// <returns>Allowed, or why the character must go back to where the tick started.</returns>
+        public MoveCheck ValidateDashDisplacement(MovementTick tick, Vector3 displacement);
     }
 }

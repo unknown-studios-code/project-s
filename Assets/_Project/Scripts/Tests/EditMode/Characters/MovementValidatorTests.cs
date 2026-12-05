@@ -4,6 +4,7 @@ using ProjectS.Server.Characters;
 using ProjectS.Server.Core;
 using ProjectS.Shared.Characters;
 using ProjectS.Simulation.Characters;
+using ProjectS.Simulation.Combat;
 using ProjectS.Tests.EditMode.Fakes;
 using UnityEngine;
 
@@ -22,6 +23,9 @@ namespace ProjectS.Tests.EditMode.Characters
         private static readonly MoveRequest _legalInput = new(0, sbyte.MaxValue, 0);
         private static readonly MoveRequest _forgedInput = new(sbyte.MaxValue, sbyte.MaxValue, 0);
 
+        // A 4 m dash over 11 ticks: about 0.36 m per tick, against 0.18 m running at 5 m/s with 10% tolerance.
+        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, 11, 4f));
+
         private FakeRejectionLogger _rejectionLogger;
         private MovementValidator _validator;
 
@@ -30,7 +34,7 @@ namespace ProjectS.Tests.EditMode.Characters
         {
             _rejectionLogger = new FakeRejectionLogger();
             var rules = new MovementRules(new MovementSettings(SpeedMetersPerSecond, ToleranceRatio));
-            _validator = new MovementValidator(rules, TickDeltaSeconds, _rejectionLogger);
+            _validator = new MovementValidator(rules, TickDeltaSeconds, _dodgeRules, _rejectionLogger);
         }
 
         [Test]
@@ -146,6 +150,36 @@ namespace ProjectS.Tests.EditMode.Characters
                 (check.IsAllowed, _rejectionLogger.Rejections.Count),
                 Is.EqualTo((true, 0)),
                 "A replayed tick was validated when it first ran; it must be neither refused nor logged again."
+            );
+        }
+
+        [Test]
+        public void ValidateDashDisplacement_OneDashStep_IsAllowed()
+        {
+            // GIVEN
+            var dashStep = new Vector3(_dodgeRules.DashMetersPerTick, 0f, 0f);
+
+            // WHEN
+            MoveCheck check = _validator.ValidateDashDisplacement(Tick(ReceivedInput), dashStep);
+
+            // THEN
+            Assert.That(check.IsAllowed, Is.True, "A tick of a dodge's dash may move as far as the dash's step.");
+        }
+
+        [Test]
+        public void ValidateDashDisplacement_AboveTheDashLimit_IsRejectedAndLoggedOnce()
+        {
+            // GIVEN
+            var teleport = new Vector3(0f, 0f, 1f);
+
+            // WHEN
+            MoveCheck check = _validator.ValidateDashDisplacement(Tick(ReceivedInput), teleport);
+
+            // THEN
+            Assert.That(
+                (check.Reason, _rejectionLogger.Rejections.Count),
+                Is.EqualTo((MoveRejectionReason.DisplacementAboveLimit, 1)),
+                "A dash tick that moved a meter, almost three dash steps, must be rejected and logged once."
             );
         }
 

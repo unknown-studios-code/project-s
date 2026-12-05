@@ -12,8 +12,9 @@ namespace ProjectS.Server.Combat
     /// <summary>
     /// Resolves each accepted attack once, on the tick its hitbox opens: the <see cref="IHitValidator"/> finds who the
     /// hitbox touched on the attacker's view, each of them loses the attack's damage once, closest first and up to the
-    /// attack's maximum targets, and those it kills are scheduled to respawn. No message is sent per hit; observers
-    /// see the health change. Every buffer is allocated once, for the most characters the server holds.
+    /// attack's maximum targets, and those it kills are scheduled to respawn. A target whose dodge covers the hit tick
+    /// absorbs the hit: it loses nothing and takes no target slot. No message is sent per hit; observers see the health
+    /// change. Every buffer is allocated once, for the most characters the server holds.
     /// </summary>
     internal sealed class HitResolver : IDisposable
     {
@@ -22,6 +23,7 @@ namespace ProjectS.Server.Combat
         private readonly CombatTimelineRegistry _combatants;
         private readonly IHitValidator _validator;
         private readonly CharacterRespawner _respawner;
+        private readonly DodgeRules _dodgeRules;
         private readonly int _damage;
         private readonly int _maximumTargets;
         private readonly PendingHit[] _pendingHits;
@@ -34,18 +36,21 @@ namespace ProjectS.Server.Combat
         private TimeManager _timeManager;
 
         /// <param name="attack">The attack whose damage and maximum targets every hit applies.</param>
+        /// <param name="dodgeRules">The dodge whose invulnerability a target's last dodge start is checked against.</param>
         /// <param name="capacity">Most characters in the arena at once (Network.MaximumClients).</param>
         public HitResolver(
             CombatTimelineRegistry combatants,
             IHitValidator validator,
             CharacterRespawner respawner,
             AttackDefinition attack,
+            DodgeRules dodgeRules,
             int capacity
         )
         {
             _combatants = combatants;
             _validator = validator;
             _respawner = respawner;
+            _dodgeRules = dodgeRules;
             _damage = attack.Damage;
             _maximumTargets = attack.MaximumTargets;
             _pendingHits = new PendingHit[capacity];
@@ -86,6 +91,22 @@ namespace ProjectS.Server.Combat
 
             _pendingHits[_pendingCount] = hit;
             _pendingCount++;
+        }
+
+        /// <summary>Drops the hit an attacker has pending, as a dodge that cancels its Windup does; none is fine.</summary>
+        public void CancelPendingHit(CharacterId attacker)
+        {
+            int kept = 0;
+            for (int i = 0; i < _pendingCount; i++)
+            {
+                if (!_pendingHits[i].Attacker.Equals(attacker))
+                {
+                    _pendingHits[kept] = _pendingHits[i];
+                    kept++;
+                }
+            }
+
+            _pendingCount = kept;
         }
 
         /// <summary>Resolves, in the order they were queued, every hit whose tick has come by <paramref name="tick"/>.</summary>
@@ -130,7 +151,7 @@ namespace ProjectS.Server.Combat
 
             for (int i = 0; i < found && _struckCount < _maximumTargets; i++)
             {
-                Strike(hit.Attacker, _targets[i], tick);
+                Strike(hit, _targets[i], tick);
             }
         }
 
@@ -142,15 +163,21 @@ namespace ProjectS.Server.Combat
                 && (!damageable.IsDead || Array.IndexOf(_killedThisTick, attacker, 0, _killedCount) >= 0);
         }
 
-        private void Strike(CharacterId attacker, CharacterId target, uint tick)
+        private void Strike(PendingHit hit, CharacterId target, uint tick)
         {
             // The attacker, a target already struck by this swing (a second collider of it) and the dead are skipped.
             if (
-                target.Equals(attacker)
+                target.Equals(hit.Attacker)
                 || Array.IndexOf(_struckTargets, target, 0, _struckCount) >= 0
                 || !_combatants.TryGetDamageable(target, out IDamageable damageable)
                 || damageable.IsDead
             )
+            {
+                return;
+            }
+
+            // Absorbed by a dodge: the target's invulnerability covers the tick the hit resolves on.
+            if (_dodgeRules.IsInvulnerable(_combatants.GetTimeline(target), hit.HitTick))
             {
                 return;
             }
