@@ -41,7 +41,7 @@ It runs on `pull_request_target`, which checks out the base branch, never the pu
 
 ### Format Check
 
-- **Format Check** runs CSharpier on `Assets/_Project/Scripts`, Prettier on JSON, Markdown and YAML, stylelint on USS, `scripts/checks/source.ps1` (comment forms, lambda subscriptions, `#pragma` reasons, BEM classes, ASCII identifiers) and `scripts/checks/assets.ps1` (`.meta` files, Git LFS, file names).
+- **Format Check** runs CSharpier on `Assets/_Project/Scripts`, Prettier on JSON, Markdown and YAML, stylelint on USS, `scripts/checks/source.mjs` (comment forms, lambda subscriptions, `#pragma` reasons, BEM classes, ASCII identifiers) and `scripts/checks/assets.mjs` (`.meta` files, Git LFS, file names).
 - **EditorConfig Check** boots Unity to generate the C# project files through `ProjectS.Editor.Automation.SolutionSync.Sync`, then runs `dotnet format --verify-no-changes` so the rules in `.editorconfig` (naming, IDE analyzers, Unity analyzers, and the StyleCop, banned API and XML documentation analyzers that `Directory.Build.props` adds) are enforced.
 
 ### Secret Scan
