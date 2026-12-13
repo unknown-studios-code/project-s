@@ -47,11 +47,11 @@
   },
   "scripts": {
     "check": "npm run unity:recompile && npm run check:csharpier && npm run check:dotnet && npm run check:prettier && npm run check:uss && npm run check:source && npm run check:assets && npm run check:spell",
-    "check:assets": "pwsh -NoProfile -File scripts/checks/assets.ps1",
+    "check:assets": "node scripts/checks/assets.mjs",
     "check:csharpier": "dotnet csharpier check Assets/_Project/Scripts --ignore-path .formatterignore",
     "check:dotnet": "dotnet format project-s.slnx --include \"Assets/_Project/Scripts/**/*.cs\" --severity info --verify-no-changes --verbosity quiet",
     "check:prettier": "prettier --check \"**/*.{json,md,mdc,yml,yaml}\" --ignore-path .formatterignore",
-    "check:source": "pwsh -NoProfile -File scripts/checks/source.ps1",
+    "check:source": "node scripts/checks/source.mjs",
     "check:spell": "cspell --no-progress",
     "check:uss": "stylelint \"Assets/_Project/**/*.uss\" --allow-empty-input",
     "commit": "cz",
@@ -65,13 +65,13 @@
     "load-test:stop": "pwsh -NoProfile -File scripts/load-test/stop-bots.ps1 && pwsh -NoProfile -File scripts/load-test/stop-server.ps1",
     "ops:alloy": "pwsh -NoProfile -File scripts/load-test/start-alloy.ps1",
     "prepare": "husky && dotnet tool restore",
-    "unity:console": "pwsh -NoProfile -File scripts/unity/console.ps1",
-    "unity:console:mark": "pwsh -NoProfile -File scripts/unity/console.ps1 -Mark",
+    "unity:console": "node scripts/unity/console.mjs",
+    "unity:console:mark": "node scripts/unity/console.mjs --mark",
     "unity:open": "unity open .",
-    "unity:recompile": "pwsh -NoProfile -File scripts/unity/recompile.ps1",
+    "unity:recompile": "node scripts/unity/recompile.mjs",
     "unity:status": "unity status --project-path .",
-    "unity:test:editmode": "pwsh -NoProfile -File scripts/unity/test.ps1 -Mode EditMode",
-    "unity:test:playmode": "pwsh -NoProfile -File scripts/unity/test.ps1 -Mode PlayMode"
+    "unity:test:editmode": "node scripts/unity/test.mjs --mode EditMode",
+    "unity:test:playmode": "node scripts/unity/test.mjs --mode PlayMode"
   },
   "private": true
 }

@@ -1,4 +1,4 @@
-# Format Check runs CSharpier, Prettier, stylelint, scripts/checks/source.ps1 and scripts/checks/assets.ps1.
+# Format Check runs CSharpier, Prettier, stylelint, scripts/checks/source.mjs and scripts/checks/assets.mjs.
 # EditorConfig Check boots Unity to generate the C# projects, then runs dotnet format --verify-no-changes
 # with the analyzers from Directory.Build.props. Runs on pull requests and on pushes to main.
 name: Format Check
@@ -101,8 +101,8 @@ jobs:
           echo "  - CSharpier rules for runtime scripts"
           echo "  - Prettier checks for JSON, Markdown, and YAML"
           echo "  - Stylelint rules for UI Toolkit USS (.stylelintrc.json)"
-          echo "  - Source checks: TODO task IDs, comment banners, lambda subscriptions, UXML classes (scripts/checks/source.ps1)"
-          echo "  - Asset checks: .meta pairing, Git LFS, asset naming (scripts/checks/assets.ps1)"
+          echo "  - Source checks: TODO task IDs, comment banners, lambda subscriptions, UXML classes (scripts/checks/source.mjs)"
+          echo "  - Asset checks: .meta pairing, Git LFS, asset naming (scripts/checks/assets.mjs)"
           echo "  - Spelling: GDD Glossary terms and forbidden third-party names (cspell.json)"
 
       - name: Show Validation Errors
