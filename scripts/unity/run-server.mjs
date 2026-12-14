@@ -40,8 +40,11 @@ header(`dev server -- ${relativePath}`);
 // -logFile - sends the log to this terminal instead of the player's log folder.
 const server = spawn(executable, ['-batchmode', '-nographics', '-logFile', '-', ...process.argv.slice(2)], { cwd: projectRoot, stdio: 'inherit' });
 
-// Ctrl+C reaches the server too, as it shares this terminal; wait for it to exit rather than leave it behind.
-process.on('SIGINT', () => {});
+// An IL2CPP player ignores the SIGINT that Ctrl+C sends, so stop it with SIGTERM, as the load-test scripts do, and wait
+// for it to exit rather than leave it behind.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => server.kill('SIGTERM'));
+}
 server.on('error', (error) => {
   say('red', `FAIL  the server could not start: ${error.message}`);
   process.exit(1);

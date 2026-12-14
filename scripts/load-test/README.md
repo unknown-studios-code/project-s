@@ -23,7 +23,7 @@ The server and the bots are Linux players, so they run on a Linux host, picked b
 | Linux   | The machine itself (`--host local`); `tc` runs through `sudo -n`, so run `sudo -v` first when netem is used | The M0 numbers     |
 | macOS   | A Docker container, `project-s-load-test`, or the one `--container` or `PROJECT_S_DOCKER_CONTAINER` names   | Checking the setup |
 
-On WSL the scripts never use the WSL default distribution, which Docker Desktop may have taken. On macOS the first command creates the container from `ubuntu:24.04` with `curl`, `iproute2` and `procps`, the repository mounted at `/project-s` and the `NET_ADMIN` capability for `tc`; it then sleeps until stopped, so the players it runs survive between commands. Remove it with `docker rm -f project-s-load-test` to have it created again. The Linux players are x86_64 only (Unity has no arm64 client player), so on an Apple silicon Mac the container is `linux/amd64` and Docker emulates it: the players run slower than they would natively, and the step script warns that the run checks the scripts, not the M0 numbers. Take those on Windows or Linux.
+On WSL the scripts never use the WSL default distribution, which Docker Desktop may have taken. On macOS the first command creates the container from `ubuntu:24.04` with `curl`, `iproute2` and `procps`, the repository mounted at `/project-s` and the `NET_ADMIN` capability for `tc`; it then sleeps until stopped, so the players it runs survive between commands. Remove it with `docker rm -f project-s-load-test` to have it created again. The Linux players are x86_64 only (Unity has no arm64 client player), so on an Apple silicon Mac the container is `linux/amd64` and Docker emulates it with Rosetta. The players are IL2CPP builds, which Rosetta runs; a Mono player crashes there at startup, in its JIT. They run slower than they would natively, and the step script warns that the run checks the scripts, not the M0 numbers. Take those on Windows or Linux.
 
 ## Prerequisites
 
@@ -43,7 +43,7 @@ Once per machine.
 
    Check them with `wsl -d Ubuntu --exec nproc` and `wsl -d Ubuntu --exec free -m`, and record them with the results. On macOS, Docker Desktop's **Settings > Resources** sets the same limits.
 
-3. **Unity modules.** In Unity Hub, add **Linux Build Support (Mono)** and **Linux Dedicated Server Build Support** to the project's Editor version.
+3. **Unity modules.** In Unity Hub, add **Linux Build Support (IL2CPP)** and **Linux Dedicated Server Build Support** to the project's Editor version.
 4. **Grafana.** Set up Grafana Cloud, the environment variables, Alloy on the Linux host and the dashboard as `ops/grafana/README.md` says.
 
 ## Latency
@@ -63,7 +63,7 @@ Never both at once: the delays add up.
 
 In this order, on one commit.
 
-1. **Builds.** Build the `LinuxServer` profile into `Build/LinuxServer/` and the `LinuxBotClient` profile into `Build/LinuxBotClient/`, both release builds of the same commit with nothing uncommitted, and `Metrics.IsEnabled` true in `ServerConfig.json`. The step script prints the commit it runs from; it must be the one built.
+1. **Builds.** Build the `LinuxServer` profile into `Build/LinuxServer/` and the `LinuxBotClient` profile into `Build/LinuxBotClient/`, each with its profile active (built from another active platform, IL2CPP reports no Linux sysroot), both release builds of the same commit with nothing uncommitted, and `Metrics.IsEnabled` true in `ServerConfig.json`. The step script prints the commit it runs from; it must be the one built.
 2. **Alloy.** `npm run ops:alloy` in a second terminal, left running for every run.
 3. **Smoke check.** `npm run load-test:server`, then `npm run load-test:bots -- --count 2`. In Grafana **Explore**, `namedprocess_namegroup_num_procs{groupname=~"project-s-server|project-s-bot"}` returns one series per group (1 and 2), and every dashboard panel shows data. Then `npm run load-test:stop`.
 4. **Steps.**

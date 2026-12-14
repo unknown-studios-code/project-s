@@ -1,4 +1,6 @@
-# Builds the Windows 64-bit client player with the Mono backend and uploads it as an artifact.
+# Builds the Windows 64-bit client player with the IL2CPP backend and uploads it as an artifact. IL2CPP for Windows
+# builds only on Windows, so this job runs on a Windows runner in the GameCI Windows IL2CPP container, whose base image
+# must match the runner's Windows version.
 # Runs on pull requests to main and on demand.
 name: Unity Build (Windows Client)
 
@@ -25,8 +27,9 @@ jobs:
   build-windows:
     name: Build Windows Client
     if: github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: windows-2022
+    # IL2CPP compiles the generated C++ with Visual Studio; a build with no Library cache takes much longer than Mono.
+    timeout-minutes: 120
 
     steps:
       - name: Checkout repository
@@ -42,9 +45,6 @@ jobs:
 
       - name: Set up Git LFS
         uses: ./.github/actions/lfs-setup
-
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
 
       - name: Build Windows client
         uses: ./.github/actions/unity-build
