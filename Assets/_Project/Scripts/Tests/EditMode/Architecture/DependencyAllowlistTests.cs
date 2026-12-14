@@ -38,8 +38,11 @@ namespace ProjectS.Tests.EditMode.Architecture
             ["com.unity.multiplayer.playmode"] = "Dedicated server and clients in one Editor for multiplayer checks",
             ["com.unity.pipeline"] = "The unity CLI commands the scripts and agents drive the Editor with",
             ["com.unity.render-pipelines.universal"] = "Rendering pipeline",
+            ["com.unity.sdk.linux-arm64"] = "Linux sysroot for building the Linux server on another OS",
+            ["com.unity.sdk.linux-x86_64"] = "Linux sysroot for building the Linux server on another OS",
             ["com.unity.test-framework"] = "EditMode and PlayMode suites",
             ["com.unity.timeline"] = "Sequenced presentation",
+            ["com.unity.toolchain.macos-arm64-linux"] = "Builds the Linux server from an Apple silicon Mac",
             ["com.unity.ugui"] = "Kept only because TextMeshPro ships inside it; runtime UI is UI Toolkit",
         };
 
