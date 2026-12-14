@@ -32,7 +32,10 @@ namespace ProjectS.Editor.Build
             }
 
             string projectRoot = Path.GetDirectoryName(Application.dataPath);
-            string buildFolder = Path.GetDirectoryName(summary.outputPath);
+            // A macOS server build is a folder, which Unity reports as the output; elsewhere the output is the executable.
+            string buildFolder = Directory.Exists(summary.outputPath)
+                ? summary.outputPath
+                : Path.GetDirectoryName(summary.outputPath);
             string destination = Path.Combine(buildFolder, Path.GetFileName(ConfigPath));
             File.Copy(Path.Combine(projectRoot, ConfigPath), destination, overwrite: true);
         }

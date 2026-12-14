@@ -14,6 +14,7 @@ Versions come from `ProjectSettings/ProjectVersion.txt` and `Packages/manifest.j
 | :------------ | :------------------------------------------------------------------------------------------------------------------------ |
 | Engine        | Unity 6000.3.30f1, URP 17.3.0                                                                                             |
 | Targets       | Windows and macOS clients (Steam), a dedicated Linux server                                                               |
+| Local server  | `npm run dev:server`: a development build for the developer's OS; load tests and production run Linux                     |
 | Multiplayer   | FishNet Pro 4.7.4 from a tag of the private `unknown-studios-code/fishnet-pro` repository, authoritative dedicated server |
 | Game rules    | Plain C# in `ProjectS.Simulation`: no engine, ticks and UTC timestamps passed in                                          |
 | Dependencies  | Constructors and serialized fields, a composition root in the server bootstrap; no DI framework                           |
