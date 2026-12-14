@@ -1,24 +1,39 @@
 # Load tests
 
-These scripts run the M0 bot load tests (`.claude/rules/unity-testing.md` Rule 14) on a developer machine: the Linux dedicated server and up to 200 headless bot clients under WSL2, at 150 ms of latency, for load steps and a 60-minute run. Grafana Alloy sends the server, process and host metrics to Grafana Cloud (`ops/grafana/README.md`), and the step script reads what it needs for its stop rules from the server's own `/metrics` and from `/proc`. They run by hand, never in the pull request checks.
+These scripts run the M0 bot load tests (`.claude/rules/unity-testing.md` Rule 14) on a developer machine: the Linux dedicated server and up to 200 headless bot clients on a Linux host, at 150 ms of latency, for load steps and a 60-minute run. Grafana Alloy sends the server, process and host metrics to Grafana Cloud (`ops/grafana/README.md`), and the step script reads what it needs for its stop rules from the server's own `/metrics` and from `/proc`. They run by hand, never in the pull request checks. They are Node scripts, so the same commands work on Windows, macOS and Linux. For everyday development, run the server native to your system instead (`npm run dev:server:build`, then `npm run dev:server`); the load tests measure the Linux server production runs.
 
-| Command                                                      | What it does                                                                            |
-| :----------------------------------------------------------- | :-------------------------------------------------------------------------------------- |
-| `npm run load-test:steps`                                    | Runs the load steps: server, bots per step, settle, hold, stop at the first failed step |
-| `npm run load-test:server`                                   | Starts the server in the background (`-Cores` pins it)                                  |
-| `npm run load-test:bots -- -Count <n>`                       | Starts n bots (`-Append` adds them to the bots already running, `-Cores` pins them)     |
-| `pwsh -NoProfile -File scripts/load-test/get-bot-status.ps1` | Counts the bots still connected                                                         |
-| `npm run load-test:stop`                                     | Stops the bots, then the server                                                         |
-| `npm run ops:alloy`                                          | Runs Alloy in the foreground                                                            |
+| Command                                 | What it does                                                                            |
+| :-------------------------------------- | :-------------------------------------------------------------------------------------- |
+| `npm run load-test:steps`               | Runs the load steps: server, bots per step, settle, hold, stop at the first failed step |
+| `npm run load-test:server`              | Starts the server in the background (`--cores` pins it)                                 |
+| `npm run load-test:bots -- --count <n>` | Starts n bots (`--append` adds them to the bots already running, `--cores` pins them)   |
+| `npm run load-test:status`              | Counts the bots still connected                                                         |
+| `npm run load-test:stop`                | Stops the bots, then the server                                                         |
+| `npm run ops:alloy`                     | Runs Alloy in the foreground                                                            |
 
-Everything writes to `Logs/load-test/`: `server.log`, `bot-001.log` and on, `bots-launcher.log`, and `load-steps.log`, the step script's whole output.
+Options are written `--kebab-case`; the PowerShell-style `-PascalCase` names of the earlier scripts are accepted too. Everything writes to `Logs/load-test/`: `server.log`, `bot-001.log` and on, `bots-launcher.log`, and `load-steps.log`, the step script's whole output.
+
+## Linux host
+
+The server and the bots are Linux players, so they run on a Linux host, picked by the operating system. `--host wsl|docker|local` or `PROJECT_S_LOAD_TEST_HOST` picks another.
+
+| Machine | Host                                                                                                        | Use it for         |
+| :------ | :---------------------------------------------------------------------------------------------------------- | :----------------- |
+| Windows | WSL2, the distribution named `Ubuntu`, or the one `--distribution` or `PROJECT_S_WSL_DISTRIBUTION` names    | The M0 numbers     |
+| Linux   | The machine itself (`--host local`); `tc` runs through `sudo -n`, so run `sudo -v` first when netem is used | The M0 numbers     |
+| macOS   | A Docker container, `project-s-load-test`, or the one `--container` or `PROJECT_S_DOCKER_CONTAINER` names   | Checking the setup |
+
+On WSL the scripts never use the WSL default distribution, which Docker Desktop may have taken. On macOS the first command creates the container from `ubuntu:24.04` with `curl`, `iproute2` and `procps`, the repository mounted at `/project-s` and the `NET_ADMIN` capability for `tc`; it then sleeps until stopped, so the players it runs survive between commands. Remove it with `docker rm -f project-s-load-test` to have it created again. The Linux players are x86_64 only (Unity has no arm64 client player), so on an Apple silicon Mac the container is `linux/amd64` and Docker emulates it: the players run slower than they would natively, and the step script warns that the run checks the scripts, not the M0 numbers. Take those on Windows or Linux.
 
 ## Prerequisites
 
 Once per machine.
 
-1. **Ubuntu under WSL2.** `wsl --install -d Ubuntu`. The scripts use the distribution named `Ubuntu`, or the one `PROJECT_S_WSL_DISTRIBUTION` or `-Distribution` names, never the WSL default, which Docker Desktop may have taken. Inside it: `sudo apt-get update && sudo apt-get install -y curl iproute2` (`curl` reads the server's metrics, `tc` adds the latency).
-2. **WSL2 limits.** Set the memory and processors the Linux VM may use in `%UserProfile%\.wslconfig`, leaving some for Windows, then `wsl --shutdown` so they apply. For example, on a 20-thread machine with 32 GB:
+1. **The Linux host.**
+   - **Windows:** `wsl --install -d Ubuntu`, then inside it `sudo apt-get update && sudo apt-get install -y curl iproute2` (`curl` reads the server's metrics, `tc` adds the latency).
+   - **Linux:** `sudo apt-get install -y curl iproute2`.
+   - **macOS:** Docker Desktop, running. The container installs its own packages.
+2. **WSL2 limits** (Windows). Set the memory and processors the Linux VM may use in `%UserProfile%\.wslconfig`, leaving some for Windows, then `wsl --shutdown` so they apply. For example, on a 20-thread machine with 32 GB:
 
    ```ini
    [wsl2]
@@ -26,23 +41,23 @@ Once per machine.
    processors=16
    ```
 
-   Check them with `wsl -d Ubuntu --exec nproc` and `wsl -d Ubuntu --exec free -m`, and record them with the results.
+   Check them with `wsl -d Ubuntu --exec nproc` and `wsl -d Ubuntu --exec free -m`, and record them with the results. On macOS, Docker Desktop's **Settings > Resources** sets the same limits.
 
 3. **Unity modules.** In Unity Hub, add **Linux Build Support (Mono)** and **Linux Dedicated Server Build Support** to the project's Editor version.
-4. **Grafana.** Set up Grafana Cloud, the environment variables, Alloy inside the distribution and the dashboard as `ops/grafana/README.md` says.
+4. **Grafana.** Set up Grafana Cloud, the environment variables, Alloy on the Linux host and the dashboard as `ops/grafana/README.md` says.
 
 ## Latency
 
 The GDD's combat target is 150 ms of round trip, but a release server build simulates none: FishNet compiles its latency simulator only under `UNITY_EDITOR || DEVELOPMENT_BUILD`, so `Network.LatencySimulation` in `ServerConfig.json` does nothing there. Pick one of these and use the same for every run:
 
-- **netem on the loopback (recommended).** `-NetemDelayMilliseconds 75` delays every packet on the distribution's `lo` by 75 ms. Bots and server talk over `lo`, so each packet waits once and the round trip grows by 150 ms; Alloy's scrapes wait too, which does them no harm. The server stays a release build, so its CPU numbers are the real ones. The script runs `tc` as root through `wsl --user root` (no sudo password), prints each command, raises netem's packet queue so 200 bots do not overflow it, and removes the delay at the end. If the script was killed before that, remove it by hand: `wsl -d Ubuntu --user root --exec tc qdisc del dev lo root`. The script refuses to start while `lo` still has a delay it did not ask for. If `tc` answers `Specified qdisc kind is unknown`, the WSL kernel has no netem: use the other option.
+- **netem on the loopback (recommended).** `--netem-delay-milliseconds 75` delays every packet on the host's `lo` by 75 ms. Bots and server talk over `lo`, so each packet waits once and the round trip grows by 150 ms; Alloy's scrapes wait too, which does them no harm. The server stays a release build, so its CPU numbers are the real ones. The script runs `tc` as root (`wsl --user root` or `docker exec --user root`, so no password is asked; `sudo -n` on Linux), prints each command, raises netem's packet queue so 200 bots do not overflow it, and removes the delay at the end, Ctrl+C included. If the script was killed before that, remove it by hand: `wsl -d Ubuntu --user root --exec tc qdisc del dev lo root`, `docker exec --user root project-s-load-test tc qdisc del dev lo root` or `sudo tc qdisc del dev lo root`. The script refuses to start while `lo` still has a delay it did not ask for. If `tc` answers `Specified qdisc kind is unknown`, the host's kernel has no netem: use the other option.
 - **A development server build.** Tick **Development Build** in the `LinuxServer` build profile, and FishNet's simulator applies `Network.LatencySimulation` (150 ms, `IsEnabled` true). Development builds run extra checks, so the server's CPU and memory come out higher than a release build's: say so next to the results.
 
 Never both at once: the delays add up.
 
 ## Core assignment
 
-`-ServerCores` and `-BotCores` pin the server and the bots to CPU lists of the distribution (`taskset -c`, CPUs `0` to `nproc - 1`), so the bots cannot take the server's cores. Give the server the cores it should be measured on, for example as many as the planned VPS has, and the bots the rest: with 16 processors, `-ServerCores 0-3 -BotCores 4-15`. The pinning works inside the VM only; Windows still schedules the VM's processors on any physical core, so close heavy Windows programs during a run. The script checks both lists before it starts anything.
+`--server-cores` and `--bot-cores` pin the server and the bots to CPU lists of the host (`taskset -c`, CPUs `0` to `nproc - 1`), so the bots cannot take the server's cores. Give the server the cores it should be measured on, for example as many as the planned VPS has, and the bots the rest: with 16 processors, `--server-cores 0-3 --bot-cores 4-15`. On WSL and Docker the pinning works inside the VM only; the machine still schedules the VM's processors on any physical core, so close heavy programs during a run. The script checks both lists before it starts anything.
 
 ## Running
 
@@ -50,26 +65,28 @@ In this order, on one commit.
 
 1. **Builds.** Build the `LinuxServer` profile into `Build/LinuxServer/` and the `LinuxBotClient` profile into `Build/LinuxBotClient/`, both release builds of the same commit with nothing uncommitted, and `Metrics.IsEnabled` true in `ServerConfig.json`. The step script prints the commit it runs from; it must be the one built.
 2. **Alloy.** `npm run ops:alloy` in a second terminal, left running for every run.
-3. **Smoke check.** `npm run load-test:server`, then `npm run load-test:bots -- -Count 2`. In Grafana **Explore**, `namedprocess_namegroup_num_procs{groupname=~"project-s-server|project-s-bot"}` returns one series per group (1 and 2), and every dashboard panel shows data. Then `npm run load-test:stop`.
+3. **Smoke check.** `npm run load-test:server`, then `npm run load-test:bots -- --count 2`. In Grafana **Explore**, `namedprocess_namegroup_num_procs{groupname=~"project-s-server|project-s-bot"}` returns one series per group (1 and 2), and every dashboard panel shows data. Then `npm run load-test:stop`.
 4. **Steps.**
 
    ```powershell
-   npm run load-test:steps -- -ServerCores 0-3 -BotCores 4-15 -NetemDelayMilliseconds 75
+   npm run load-test:steps -- --server-cores 0-3 --bot-cores 4-15 --netem-delay-milliseconds 75
    ```
 
-   | Parameter                 | Default          | Meaning                                                           |
-   | :------------------------ | :--------------- | :---------------------------------------------------------------- |
-   | `-Steps`                  | `50,100,150,200` | Bot counts, each above the one before                             |
-   | `-SettleMinutes`          | `2`              | Wait after the step's bots are added, before the hold             |
-   | `-StepMinutes`            | `10`             | The hold: the steady part the numbers are read over               |
-   | `-ServerCores`            | not pinned       | The server's CPU list                                             |
-   | `-BotCores`               | not pinned       | The bots' CPU list                                                |
-   | `-NetemDelayMilliseconds` | `0` (none)       | Delay per packet on `lo`; the round trip grows by twice the value |
-   | `-ConfigPath`             | the build's copy | Another `ServerConfig.json` for the server                        |
-   | `-MetricsPort`            | `9464`           | `Metrics.Port` in the server config                               |
-   | `-Distribution`           | `Ubuntu`         | The WSL distribution                                              |
+   | Parameter                    | Default               | Meaning                                                           |
+   | :--------------------------- | :-------------------- | :---------------------------------------------------------------- |
+   | `--steps`                    | `50,100,150,200`      | Bot counts, each above the one before                             |
+   | `--settle-minutes`           | `2`                   | Wait after the step's bots are added, before the hold             |
+   | `--step-minutes`             | `10`                  | The hold: the steady part the numbers are read over               |
+   | `--server-cores`             | not pinned            | The server's CPU list                                             |
+   | `--bot-cores`                | not pinned            | The bots' CPU list                                                |
+   | `--netem-delay-milliseconds` | `0` (none)            | Delay per packet on `lo`; the round trip grows by twice the value |
+   | `--config-path`              | the build's copy      | Another `ServerConfig.json` for the server                        |
+   | `--metrics-port`             | `9464`                | `Metrics.Port` in the server config                               |
+   | `--host`                     | by system             | `wsl`, `docker` or `local` (Linux host)                           |
+   | `--distribution`             | `Ubuntu`              | The WSL distribution                                              |
+   | `--container`                | `project-s-load-test` | The Docker container                                              |
 
-   The script prints the run record (commit, machine, distribution, cores, latency), starts the server and waits for its metrics, then for each step adds bots until the step's count is connected (bots lost in an earlier step are replaced), settles, holds, and prints the step's block. It samples every 5 seconds and stops at the first step where more than 5% of its bots are not connected, the server no longer runs, or less than 10% of the distribution's memory is available, and prints the step and the reason. At the end it prints the results table, stops the bots and the server and removes the latency. It exits 0 when every step held.
+   The script prints the run record (commit, machine, host, cores, latency), starts the server and waits for its metrics, then for each step adds bots until the step's count is connected (bots lost in an earlier step are replaced), settles, holds, and prints the step's block. It samples every 5 seconds and stops at the first step where more than 5% of its bots are not connected, the server no longer runs, or less than 10% of the host's memory is available, and prints the step and the reason. At the end it prints the results table, stops the bots and the server and removes the latency. It exits 0 when every step held.
 
 5. **Numbers and the instance cap**, below.
 6. **The 60-minute run**, below.
@@ -85,7 +102,7 @@ Each step's block gives two UTC windows: the step, from the first bot added, and
 | Server CPU millicores per player | The average cores × 1000 ÷ the script's `Players`                                                                                                                                               |
 | Server resident memory MB        | The script's `Server MB`, resident at the hold's end (the **Process resident memory** panel, `project-s-server`)                                                                                |
 | Server memory MB per player      | Server resident memory ÷ `Players`                                                                                                                                                              |
-| Host memory used MB              | The script's `Host used MB`, the distribution's total less its available memory (the **Host memory** panel)                                                                                     |
+| Host memory used MB              | The script's `Host used MB`, the host's total less its available memory (the **Host memory** panel)                                                                                             |
 | Sent / Received B/s per player   | The script's `Sent B/s/player` and `Recv B/s/player`, the server's byte counters over the hold ÷ `Players` (the **Server bandwidth per player** panel)                                          |
 | Tick rate (min / avg)            | The script's `Tick/s min`, the slowest 5-second interval, and `Tick/s avg`, the tick counter over the hold (the **Tick rate** panel)                                                            |
 | Tick ms (avg / max)              | The script's `Tick ms avg`, from the duration counters over the hold. For the maximum use `max_over_time(project_s_tick_duration_seconds_max[<hold>])`: the script's sampling can miss a window |
@@ -99,14 +116,14 @@ Record with the results: the run record the script prints, the `.wslconfig` valu
 The cap is the highest step where the real tick rate stays at the configured rate (30 per second) and the average tick stays under half the tick interval (16.7 ms); each block prints both next to their limits. State which reached its limit first:
 
 - **The server**, when the tick rate or the tick duration broke while the machine had room.
-- **The machine**, when the run stopped on memory, or the **Host CPU** panel sat near the distribution's processor count, or the bots' cores were saturated (**Process CPU**, `project-s-bot`) so bots fell behind or dropped. The cap is then "at least" the last step that held.
+- **The machine**, when the run stopped on memory, or the **Host CPU** panel sat near the host's processor count, or the bots' cores were saturated (**Process CPU**, `project-s-bot`) so bots fell behind or dropped. The cap is then "at least" the last step that held.
 
 ## 60-minute run
 
 At the cap, or at the machine's limit, with the same cores and latency as the steps:
 
-```powershell
-npm run load-test:steps -- -Steps <cap> -SettleMinutes 10 -StepMinutes 50 -ServerCores 0-3 -BotCores 4-15 -NetemDelayMilliseconds 75
+```bash
+npm run load-test:steps -- --steps <cap> --settle-minutes 10 --step-minutes 50 --server-cores 0-3 --bot-cores 4-15 --netem-delay-milliseconds 75
 ```
 
 The bots play 60 minutes: the settle is minutes 0 to 10 and the hold minutes 10 to 60. The run passes when:
