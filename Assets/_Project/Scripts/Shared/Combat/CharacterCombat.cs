@@ -94,9 +94,8 @@ namespace ProjectS.Shared.Combat
 
         /// <summary>Builds the request for an attack now, aimed where the character faces.</summary>
         /// <returns>
-        /// A request whose view tick is the server tick of the last state this client received, advanced by the ticks
-        /// since and the fraction of the current one (FishNet's lag compensation guide), and whose aim is the
-        /// character's current yaw.
+        /// A request whose view tick is the newest server tick this client received, with the fraction of the current
+        /// tick, and whose aim is the character's current yaw.
         /// </returns>
         public AttackRequest CreateAttackRequest()
         {
@@ -115,7 +114,10 @@ namespace ProjectS.Shared.Combat
         [Client]
         private AttackRequest BuildAttackRequest()
         {
-            PreciseTick viewTick = TimeManager.GetPreciseTick(TimeManager.LastPacketTick.Value());
+            // LastPacketTick.Value() estimates the server tick forward from the last packet, and when this clock runs
+            // ahead or a packet is late it passes the server's own tick, which the server rejects as TickInFuture.
+            // RemoteTick is a tick the server already sent, so it can never be ahead.
+            PreciseTick viewTick = TimeManager.GetPreciseTick(TimeManager.LastPacketTick.RemoteTick);
             return new AttackRequest(viewTick, MoveInputQuantization.QuantizeYaw(transform.eulerAngles.y));
         }
 
