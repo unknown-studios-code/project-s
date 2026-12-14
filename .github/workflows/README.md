@@ -54,8 +54,8 @@ Edit Mode and Play Mode tests run through `game-ci/unity-test-runner`, with code
 
 ### Builds
 
-- **Windows Client** builds `StandaloneWindows64` with the Mono backend on a Linux runner. An IL2CPP release build needs a Windows runner.
-- **macOS Client** builds `StandaloneOSX` with the Mono backend on a Linux runner. A signed and notarized IL2CPP release build needs a macOS runner.
+- **Windows Client** builds `StandaloneWindows64` with the IL2CPP backend on a `windows-2022` runner, in the GameCI Windows IL2CPP container: IL2CPP for Windows builds only on Windows.
+- **macOS Client** builds `StandaloneOSX` with the IL2CPP backend on a `macos-latest` runner, with Unity installed on the runner: IL2CPP for macOS builds only on macOS. Signing and notarization are not set up yet.
 - **Linux Server** builds `StandaloneLinux64` with `-standaloneBuildSubtarget Server`, the headless authoritative server. The Dedicated Server package strips client-only content.
 
 ### Sync Labels

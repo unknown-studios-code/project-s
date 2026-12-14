@@ -1,4 +1,5 @@
-# Builds the macOS client player with the Mono backend and uploads it as an artifact.
+# Builds the macOS client player with the IL2CPP backend and uploads it as an artifact. IL2CPP for macOS builds only
+# on macOS, so this job runs on a macOS runner, where unity-builder installs Unity on the runner instead of a container.
 # Runs on pull requests to main and on demand.
 name: Unity Build (macOS Client)
 
@@ -25,8 +26,9 @@ jobs:
   build-macos:
     name: Build macOS Client
     if: github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: macos-latest
+    # IL2CPP compiles C++ for both Apple silicon and Intel; a build with no Library cache takes much longer than Mono.
+    timeout-minutes: 120
 
     steps:
       - name: Checkout repository
@@ -42,9 +44,6 @@ jobs:
 
       - name: Set up Git LFS
         uses: ./.github/actions/lfs-setup
-
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
 
       - name: Build macOS client
         uses: ./.github/actions/unity-build
