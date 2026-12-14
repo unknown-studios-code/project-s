@@ -42,6 +42,7 @@ namespace ProjectS.Tests.EditMode.Architecture
             ["com.unity.sdk.linux-x86_64"] = "Linux sysroot for building the Linux server on another OS",
             ["com.unity.test-framework"] = "EditMode and PlayMode suites",
             ["com.unity.timeline"] = "Sequenced presentation",
+            ["com.unity.toolchain.linux-x86_64-linux"] = "Builds the Linux server on CI's Linux runner, which adds it",
             ["com.unity.toolchain.macos-arm64-linux"] = "Builds the Linux server from an Apple silicon Mac",
             ["com.unity.ugui"] = "Kept only because TextMeshPro ships inside it; runtime UI is UI Toolkit",
         };
