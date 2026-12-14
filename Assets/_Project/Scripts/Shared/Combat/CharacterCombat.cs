@@ -80,7 +80,6 @@ namespace ProjectS.Shared.Combat
 
         /// <summary>Gives the character the attack rules a client presents its swings with.</summary>
         /// <param name="rules">The rules, with the server's timings.</param>
-        [Client(UseIsStarted = true)]
         public void SetAttackRules(AttackRules rules)
         {
             Rules = rules;
@@ -88,7 +87,6 @@ namespace ProjectS.Shared.Combat
 
         /// <summary>Gives the character the dodge rules a client presents its dodges with.</summary>
         /// <param name="rules">The rules, with the server's invulnerability, cooldown and dash distance.</param>
-        [Client(UseIsStarted = true)]
         public void SetDodgeRules(DodgeRules rules)
         {
             DodgeRules = rules;
@@ -100,17 +98,29 @@ namespace ProjectS.Shared.Combat
         /// since and the fraction of the current one (FishNet's lag compensation guide), and whose aim is the
         /// character's current yaw.
         /// </returns>
-        [Client]
         public AttackRequest CreateAttackRequest()
+        {
+            return BuildAttackRequest();
+        }
+
+        /// <summary>Plays the owner's swing at once and sends the request to the server.</summary>
+        /// <param name="request">The request, normally from <see cref="CreateAttackRequest"/>.</param>
+        public void StartAttack(AttackRequest request)
+        {
+            PlayAndSendAttack(request);
+        }
+
+        // FishNet strips client-only methods from server builds, which it cannot do for a call from another
+        // assembly, so the Client assembly calls the public methods above and they call these.
+        [Client]
+        private AttackRequest BuildAttackRequest()
         {
             PreciseTick viewTick = TimeManager.GetPreciseTick(TimeManager.LastPacketTick.Value());
             return new AttackRequest(viewTick, MoveInputQuantization.QuantizeYaw(transform.eulerAngles.y));
         }
 
-        /// <summary>Plays the owner's swing at once and sends the request to the server.</summary>
-        /// <param name="request">The request, normally from <see cref="CreateAttackRequest"/>.</param>
         [Client(RequireOwnership = true)]
-        public void StartAttack(AttackRequest request)
+        private void PlayAndSendAttack(AttackRequest request)
         {
             RaiseAttackStarted(request.AimYaw);
             RequestAttack(request);

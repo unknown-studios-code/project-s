@@ -114,7 +114,6 @@ namespace ProjectS.Shared.Characters
         /// <summary>Gives the character the rules a client predicts with, built from the settings the server sent.</summary>
         /// <param name="rules">The rules, with the server's running speed.</param>
         /// <param name="dodgeRules">The dodge rules, with the server's invulnerability and dash distance.</param>
-        [Client(UseIsStarted = true)]
         public void SetMovementRules(MovementRules rules, DodgeRules dodgeRules)
         {
             _rules = rules;
@@ -126,7 +125,6 @@ namespace ProjectS.Shared.Characters
         /// predicted, so the source keeps only the presses the server would accept.
         /// </summary>
         /// <param name="inputProvider">The source of each tick's movement request.</param>
-        [Client(UseIsStarted = true)]
         public void SetInputProvider(ICharacterInputProvider inputProvider)
         {
             _inputProvider = inputProvider;
