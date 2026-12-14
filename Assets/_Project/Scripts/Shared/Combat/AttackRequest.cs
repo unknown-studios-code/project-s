@@ -11,7 +11,8 @@ namespace ProjectS.Shared.Combat
     {
         /// <summary>
         /// The server tick of the world the owner was looking at when it pressed attack, with the fraction of the tick
-        /// (TimeManager.GetPreciseTick of the last packet tick). The server rejects a tick ahead of its own or older
+        /// (TimeManager.GetPreciseTick of LastPacketTick.RemoteTick, the newest tick received, never an estimate). The
+        /// server rejects a tick ahead of its own or older
         /// than its rewind window, and rewinds the other characters to this view advanced by the windup.
         /// </summary>
         public PreciseTick ViewTick;
