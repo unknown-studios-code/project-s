@@ -44,7 +44,7 @@ In the Grafana Cloud portal, under **Security > Access policies**, create a poli
 
 ### 3. Environment variables
 
-Set these as Windows user environment variables (System Properties > Environment Variables). The stack's **Details** page in the Grafana Cloud portal lists each URL and user under Prometheus and Loki.
+Set these as user environment variables on the machine that runs `npm run ops:alloy`: on Windows in System Properties > Environment Variables, on macOS and Linux exported from the shell profile (`~/.zprofile` or `~/.profile`), readable by you only. The stack's **Details** page in the Grafana Cloud portal lists each URL and user under Prometheus and Loki.
 
 | Variable                        | Value                                                            |
 | :------------------------------ | :--------------------------------------------------------------- |
@@ -56,11 +56,13 @@ Set these as Windows user environment variables (System Properties > Environment
 | `PROJECT_S_HOST` (optional)     | The `host` label; defaults to the Linux host name                |
 | `PROJECT_S_ENVIRONMENT` (opt.)  | The `environment` label; defaults to `load-test`                 |
 
-`npm run ops:alloy` hands them to WSL for its run only (through `WSLENV`) and never prints them. On a Linux host where Alloy runs as a service, put them in the service's environment file (`/etc/default/alloy`), readable by root only.
+`npm run ops:alloy` hands them to the load-test Linux host for its run only (through `WSLENV` for WSL, `docker exec --env` by name for the Docker container) and never prints them. On a Linux host where Alloy runs as a service, put them in the service's environment file (`/etc/default/alloy`), readable by root only.
 
 ### 4. Install Alloy
 
-Alloy is a local tool, approved in the pull request that added this folder. Inside the WSL2 distribution the load tests use (`Ubuntu` by default, or `PROJECT_S_WSL_DISTRIBUTION`), install it from Grafana's package repository, as <https://grafana.com/docs/alloy/latest/set-up/install/linux/> describes:
+Alloy is a local tool, approved in the pull request that added this folder. On the load tests' Linux host (`scripts/load-test/README.md`, Linux host: the WSL2 distribution, the Docker container or the machine itself), install it from Grafana's package repository, as <https://grafana.com/docs/alloy/latest/set-up/install/linux/> describes:
+
+In the Docker container, open a root shell first with `docker exec --user root -it project-s-load-test bash`, run `apt-get install -y wget gpg`, and drop `sudo` from the commands. Recreating the container drops Alloy with it.
 
 ```bash
 sudo mkdir -p /etc/apt/keyrings/
@@ -69,13 +71,13 @@ echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stab
 sudo apt-get update && sudo apt-get install alloy
 ```
 
-On a developer machine, leave the package's `alloy` service stopped (`sudo systemctl disable --now alloy` when systemd runs in WSL): `npm run ops:alloy` starts Alloy with this folder's config instead.
+On a developer machine, leave the package's `alloy` service stopped (`sudo systemctl disable --now alloy` when systemd runs): `npm run ops:alloy` starts Alloy with this folder's config instead.
 
 ## Running
 
 1. Build the `LinuxServer` profile into `Build/LinuxServer/`, then `npm run load-test:server`.
-2. `npm run ops:alloy` in a second terminal. It runs Alloy in the foreground (Ctrl+C stops it), tails `Logs/load-test/server.log` (`-ServerLog` changes it) and serves Alloy's own UI on <http://127.0.0.1:12345>, where every component should be healthy.
-3. Check the endpoint by hand: `wsl -d Ubuntu --exec curl -s http://127.0.0.1:9464/metrics`.
+2. `npm run ops:alloy` in a second terminal. It runs Alloy in the foreground (Ctrl+C stops it), tails `Logs/load-test/server.log` (`-ServerLog` changes it) and serves Alloy's own UI on <http://127.0.0.1:12345> on the host (reachable from Windows through WSL's localhost forwarding; in the container, read it with `docker exec project-s-load-test curl -s http://127.0.0.1:12345/-/ready`), where every component should be healthy.
+3. Check the endpoint by hand on the host: `wsl -d Ubuntu --exec curl -s http://127.0.0.1:9464/metrics`, `docker exec project-s-load-test curl -s http://127.0.0.1:9464/metrics`, or `curl -s http://127.0.0.1:9464/metrics` on Linux.
 4. Start the clients (two for the first check, `npm run load-test:bots` for the load steps).
 
 ## Dashboard

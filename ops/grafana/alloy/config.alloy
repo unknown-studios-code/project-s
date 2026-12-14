@@ -1,4 +1,5 @@
-// Grafana Alloy for the host that runs a Project S dedicated server (inside WSL2 on a developer machine).
+// Grafana Alloy for the host that runs a Project S dedicated server: WSL2, a Docker container or Linux on a
+// developer machine.
 //
 // Scrapes the server's /metrics endpoint, the host's CPU, memory and network, and the CPU and memory of the server
 // and bot processes, tails the server log, and pushes everything to Grafana Cloud. Every URL, user and token comes
