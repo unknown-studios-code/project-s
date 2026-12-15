@@ -66,6 +66,18 @@ export function stopTranscript() {
   transcriptFile = '';
 }
 
+// Loads the git-ignored .env at the project root, where this project keeps its tokens (.env.example lists them), into
+// process.env. A variable already set in the shell keeps its value. Returns whether the file exists.
+export function loadProjectEnv() {
+  const path = join(projectRoot, '.env');
+  if (!existsSync(path)) {
+    return false;
+  }
+
+  process.loadEnvFile(path);
+  return true;
+}
+
 // Runs a script's main function when the file is the one Node was started with, then exits with its code. An error
 // prints as a FAIL line and exits 1.
 export function runWhenMain(moduleUrl, main) {
