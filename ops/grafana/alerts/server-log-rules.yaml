@@ -1,6 +1,8 @@
 # Alert rules on the Project S server's log lines in Loki, in the Prometheus rule-file format with LogQL expressions.
-# Import them into Grafana Cloud as Grafana-managed rules with the stack's Loki data source (ops/grafana/README.md,
-# "Alert rules"). Alloy labels a line level="error" when it mentions an error, an exception or a fatal failure.
+# Grafana Cloud's importer offers only Prometheus data sources, so create each rule by hand from this file
+# (ops/grafana/README.md, "Alert rules"), with its no-data state set to Normal: a healthy server writes no error lines,
+# and the query then returns nothing. Alloy labels a line level="error" when it mentions an error, an exception or a
+# fatal failure.
 groups:
   - name: project-s-server-logs
     interval: 1m
