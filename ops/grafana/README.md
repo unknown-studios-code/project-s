@@ -44,7 +44,7 @@ In the Grafana Cloud portal, under **Security > Access policies**, create a poli
 
 ### 3. Environment variables
 
-Set these as user environment variables on the machine that runs `npm run ops:alloy`: on Windows in System Properties > Environment Variables, on macOS and Linux exported from the shell profile (`~/.zprofile` or `~/.profile`), readable by you only. The stack's **Details** page in the Grafana Cloud portal lists each URL and user under Prometheus and Loki.
+Put them in `.env` at the project root, the git-ignored file where this project keeps its tokens: copy the template with `cp env.example .env`, fill in the values, and make it readable by you only with `chmod 600 .env`. A variable already set in the shell wins over `.env`, so exporting them from the shell profile works too. The stack's **Details** page in the Grafana Cloud portal lists each URL and user under Prometheus and Loki. The template is `env.example` rather than `.env.example`, because the push ruleset (`.github/rulesets/push-rulesets/01-sensitive-files-protection.json`) refuses any path starting with `.env`.
 
 | Variable                        | Value                                                            |
 | :------------------------------ | :--------------------------------------------------------------- |
@@ -56,7 +56,7 @@ Set these as user environment variables on the machine that runs `npm run ops:al
 | `PROJECT_S_HOST` (optional)     | The `host` label; defaults to the Linux host name                |
 | `PROJECT_S_ENVIRONMENT` (opt.)  | The `environment` label; defaults to `load-test`                 |
 
-`npm run ops:alloy` hands them to the load-test Linux host for its run only (through `WSLENV` for WSL, `docker exec --env` by name for the Docker container) and never prints them. On a Linux host where Alloy runs as a service, put them in the service's environment file (`/etc/default/alloy`), readable by root only.
+`npm run ops:alloy` reads `.env`, then hands the variables to the load-test Linux host for its run only (through `WSLENV` for WSL, `docker exec --env` by name for the Docker container) and never prints them. On a Linux host where Alloy runs as a service, put them in the service's environment file (`/etc/default/alloy`), readable by root only.
 
 ### 4. Install Alloy
 

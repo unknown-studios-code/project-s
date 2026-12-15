@@ -6,10 +6,10 @@
 //
 // Alloy scrapes the dedicated server's /metrics, the host and the server and bot processes, tails the server log and
 // pushes everything to Grafana Cloud. Install Alloy on the host first (ops/grafana/README.md). The Grafana Cloud URLs,
-// users and token are read from the environment variables below and handed to the host for this run only (WSLENV
-// for WSL, docker exec --env by name for Docker); this script never prints or writes them. Alloy keeps its state in
-// /var/tmp/project-s-alloy.
-import { header, hostOptions, parseOptions, projectRoot, resolveHost, resolveProjectPath, runWhenMain, say } from './_lib.mjs';
+// users and token are read from the variables below, set in the project's .env (.env.example) or the shell, and
+// handed to the host for this run only (WSLENV for WSL, docker exec --env by name for Docker); this script never
+// prints or writes them. Alloy keeps its state in /var/tmp/project-s-alloy.
+import { header, hostOptions, loadProjectEnv, parseOptions, projectRoot, resolveHost, resolveProjectPath, runWhenMain, say } from './_lib.mjs';
 
 const configPath = 'ops/grafana/alloy/config.alloy';
 const storagePath = '/var/tmp/project-s-alloy';
@@ -19,10 +19,11 @@ const optionalVariables = ['PROJECT_S_HOST', 'PROJECT_S_ENVIRONMENT'];
 runWhenMain(import.meta.url, (argv) => {
   const options = parseOptions(argv, { serverLog: { type: 'string', default: 'Logs/load-test/server.log' }, ...hostOptions });
   header('ops -- run Grafana Alloy');
+  loadProjectEnv();
 
   const missing = requiredVariables.filter((key) => !process.env[key]);
   if (missing.length > 0) {
-    say('red', `FAIL  set these environment variables first (ops/grafana/README.md): ${missing.join(', ')}.`);
+    say('red', `FAIL  set these variables in .env or the shell first (ops/grafana/README.md): ${missing.join(', ')}.`);
     return 1;
   }
 

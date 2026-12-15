@@ -119,7 +119,9 @@
       "Write(Assets/**/*.prefab)",
       "Write(Assets/**/*.unity)",
       "Edit(ProjectSettings/**)",
-      "Write(ProjectSettings/**)"
+      "Write(ProjectSettings/**)",
+      "Read(.env)",
+      "Read(.env.*)"
     ]
   },
   "attribution": {
