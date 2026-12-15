@@ -86,14 +86,22 @@ In the stack's Grafana, **Dashboards > New > Import**, upload `dashboards/server
 
 ## Contact point
 
-In **Alerting > Contact points**, create a contact point named `project-s-ops` of type Telegram (bot token and chat ID) or Discord (webhook URL), and send a test notification. Then, in **Alerting > Notification policies**, make `project-s-ops` the default policy's contact point. The bot token or webhook URL stays in Grafana Cloud.
+In **Alerting > Notification configuration > Contact points**, create a contact point named `project-s-ops`. The stack used for the load tests sends Email, through Grafana Cloud's built-in mail sender, to the developer's work address; Telegram (bot token and chat ID) or Discord (webhook URL) work the same way. Click **Test**, check the notification arrives, then save. Then, in **Notification policies**, edit the **Default policy** (**More > Edit**) and set its default contact point to `project-s-ops`. The address, bot token or webhook URL stays in Grafana Cloud, never in this repository.
 
 ## Alert rules
 
 The rules are kept in the Prometheus rule-file format, because a Grafana Cloud stack cannot read Grafana's provisioning files, while its importer turns Prometheus rule files into Grafana-managed rules:
 
-1. **Alerting > Alert rules > More > Import alert rules** (Import to Grafana-managed rules), source **Prometheus YAML file**, file `alerts/server-metrics-rules.yaml`, data source `grafanacloud-<stack>-prom`, target folder `Project S`.
-2. The same for `alerts/server-log-rules.yaml` with the Loki data source. If the importer offers no Loki data source for a file, create that single rule by hand from the file, or load it with `cortextool rules load --backend=loki` against the stack's Grafana, as <https://grafana.com/docs/grafana-cloud/alerting-and-irm/alerting/alerting-rules/alerting-migration/> describes.
+1. **Alerting > Alert rules > More > Import alert rules** (Import to Grafana-managed rules), source **Prometheus YAML file**, file `alerts/server-metrics-rules.yaml`, target data source `grafanacloud-<stack>-prom`. Under **Additional settings**, create the target folder `Project S` with **New folder**, and turn **Pause imported alerting rules** off: the importer pauses rules by default, and a paused rule never fires.
+2. The importer offers only Prometheus data sources, so create the rule in `alerts/server-log-rules.yaml` by hand with **New alert rule**:
+   - Name `ProjectSServerErrorLines`; data source `grafanacloud-<stack>-logs`, query in **Code** mode as the file's `expr` without `> 10`; alert condition **Is above** `10`.
+   - Folder `Project S`, labels `service=project-s-server` and `severity=warning`, a new evaluation group `project-s-server-logs` every `1m`, pending period **None**.
+   - Under **Configure no data and error handling**, set **Alert state if no data** to **Normal**. A healthy server writes no error lines, so the query returns nothing, and Grafana's default No Data state would notify on every evaluation.
+   - Contact point `project-s-ops`, and the file's summary and description.
+
+   Loading it with `cortextool rules load --backend=loki` against the stack's Grafana also works, as <https://grafana.com/docs/grafana-cloud/alerting-and-irm/alerting/alerting-rules/alerting-migration/> describes.
+
+3. In **Alert rules**, filter by `namespace:"Project S"`: the 7 rules read **Normal** while the server and Alloy run.
 
 | Rule                           | Fires when                                                                                 |
 | :----------------------------- | :----------------------------------------------------------------------------------------- |
@@ -105,7 +113,7 @@ The rules are kept in the Prometheus rule-file format, because a Grafana Cloud s
 | `ProjectSHostMetricsMissing`   | No data: `node_cpu_seconds_total` has no sample for 5 minutes (host or Alloy down)         |
 | `ProjectSServerErrorLines`     | More than 10 error lines in 5 minutes (PLACEHOLDER)                                        |
 
-The two no-data rules use `absent_over_time`, so they fire on their own result rather than on Grafana's no-data state; imported rules stay normal when a query returns nothing. They watch one host: with several hosts, add a rule per `host`. PJST-47's 60-minute run sets the two PLACEHOLDER thresholds. PJST-61 adds the rule on `project_s_telemetry_events_dropped_total`.
+The two no-data rules use `absent_over_time`, so they fire on their own result rather than on Grafana's no-data state; the imported rules stay normal when a query returns nothing, and the log rule does once its no-data state is set to Normal as above. They watch one host: with several hosts, add a rule per `host`. PJST-47's 60-minute run sets the two PLACEHOLDER thresholds. PJST-61 adds the rule on `project_s_telemetry_events_dropped_total`.
 
 After importing and tuning, export the `Project S` folder's rules (**Export**, YAML) into this folder as `alerts/grafana-managed-rules.yaml`, and the dashboard (**Share > Export > Export for sharing externally**) over `dashboards/server-overview.json`, so the repository holds what the stack runs. Check the exported files name the contact point only and carry no token or URL before committing them.
 
