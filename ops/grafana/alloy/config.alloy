@@ -34,14 +34,15 @@ prometheus.scrape "host" {
 
 // CPU and resident memory of the server and of the bots, one group each. Processes are matched on the executable's
 // file name (exe), since Linux cuts the process name (comm) to 15 characters. The load-test launcher names the
-// players project-s-server.x86_64 and project-s-bot.x86_64.
+// players project-s-server.x86_64 and project-s-bot.x86_64; an Apple silicon Mac runs the arm64 server,
+// project-s-server.arm64.
 prometheus.exporter.process "project_s" {
   track_threads = false
   gather_smaps  = false
 
   matcher {
     name = "project-s-server"
-    exe  = ["project-s-server.x86_64"]
+    exe  = ["project-s-server.x86_64", "project-s-server.arm64"]
   }
 
   matcher {

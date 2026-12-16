@@ -224,7 +224,7 @@ function wslHost(distribution) {
 // The container sees the repository at this path, and nothing else of the Mac.
 const containerProjectPath = '/project-s';
 // The Linux players are x86_64 (Unity has no arm64 client player), so the container is too: on an Apple silicon Mac
-// Docker emulates it.
+// Docker emulates it. The arm64 server runs natively in a second container (ensureServerContainer).
 const containerPlatform = 'linux/amd64';
 const containerImage = 'ubuntu:24.04';
 const containerPackages = ['ca-certificates', 'curl', 'iproute2', 'procps'];
@@ -285,6 +285,57 @@ function ensureContainer(name) {
   say('green', `OK    the container ${name} runs ${containerImage} (${containerPlatform}) with the repository at ${containerProjectPath}.`);
 }
 
+// The arm64 server container joins the network and the process list of the players' container, so the bots reach
+// the server on 127.0.0.1, netem on lo delays both, and Alloy, ps and kill in the players' container see the server.
+const serverContainerPlatform = 'linux/arm64';
+
+// Creates the arm64 server container next to the players' container, or creates it again when the players' container
+// restarted after it, since it would then share namespaces that no longer exist. It sleeps until stopped.
+function ensureServerContainer(playersContainer) {
+  const name = `${playersContainer}-server`;
+  const state = (container) => {
+    const [running, startedAt] = run('docker', ['inspect', '--format', '{{.State.Running}} {{.State.StartedAt}}', container]).stdout.trim().split(' ');
+    return { running: running === 'true', startedAt: Date.parse(startedAt) };
+  };
+  const server = state(name);
+  if (server.running && server.startedAt > state(playersContainer).startedAt) {
+    return name;
+  }
+
+  run('docker', ['rm', '--force', name]);
+  header(`load test -- create the arm64 server container ${name}`);
+  const created = run(
+    'docker',
+    [
+      'run',
+      '--detach',
+      '--name',
+      name,
+      '--platform',
+      serverContainerPlatform,
+      '--init',
+      '--network',
+      `container:${playersContainer}`,
+      '--pid',
+      `container:${playersContainer}`,
+      '--volume',
+      `${projectRoot}:${containerProjectPath}`,
+      '--workdir',
+      containerProjectPath,
+      containerImage,
+      'sleep',
+      'infinity',
+    ],
+    { inherit: true }
+  );
+  if (created.status !== 0) {
+    run('docker', ['rm', '--force', name]);
+    throw new Error(`docker run could not create the arm64 server container ${name}.`);
+  }
+  say('green', `OK    the container ${name} runs ${containerImage} (${serverContainerPlatform}) in the network and process list of ${playersContainer}.`);
+  return name;
+}
+
 function dockerHost(container) {
   const name = container || process.env.PROJECT_S_DOCKER_CONTAINER || 'project-s-load-test';
   ensureContainer(name);
@@ -298,6 +349,14 @@ function dockerHost(container) {
       const started = run('docker', ['exec', '--detach', name, ...args]);
       if (started.status !== 0) {
         throw new Error(`docker exec could not start ${args[0]} in ${name}: ${started.stderr.trim()}`);
+      }
+    },
+    // Starts an arm64 player natively, in the server container that shares this container's network and processes.
+    startArm64(args) {
+      const serverContainer = ensureServerContainer(name);
+      const started = run('docker', ['exec', '--detach', serverContainer, ...args]);
+      if (started.status !== 0) {
+        throw new Error(`docker exec could not start ${args[0]} in ${serverContainer}: ${started.stderr.trim()}`);
       }
     },
     shown: (args, { root = false } = {}) => `docker exec${root ? ' --user root' : ''} ${name} ${args.join(' ')}`,
@@ -376,25 +435,40 @@ export function resolveProjectPath(path) {
   return resolve(projectRoot, path);
 }
 
-// The Linux player in a build folder, named <name>.x86_64. Unity names a player after the product (project-s.x86_64)
-// unless the build path names it, and the metrics agent tells the server from the bots by executable name, so a
-// single player under another name is renamed, with its _Data folder, which must keep the executable's name.
+// The file name endings of a Linux player: .x86_64 for every player, .arm64 for the arm64 server, which an Apple
+// silicon Mac runs natively in Docker (LinuxServerArm64 build profile).
+const playerExtensions = ['.x86_64', '.arm64'];
+
+// The Linux player in a build folder, named <name>.x86_64 or <name>.arm64. Unity names a player after the product
+// (project-s.x86_64) unless the build path names it, and the metrics agent tells the server from the bots by executable
+// name, so a single player under another name is renamed, with its _Data folder, which must keep the executable's name.
 export function resolvePlayerExecutable(buildFolder, name) {
-  const expected = join(buildFolder, `${name}.x86_64`);
-  if (existsSync(expected)) {
-    return expected;
+  for (const extension of playerExtensions) {
+    const expected = join(buildFolder, `${name}${extension}`);
+    if (existsSync(expected)) {
+      return expected;
+    }
   }
 
-  const players = existsSync(buildFolder) ? readdirSync(buildFolder, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith('.x86_64')) : [];
+  const players = existsSync(buildFolder)
+    ? readdirSync(buildFolder, { withFileTypes: true }).filter((entry) => entry.isFile() && playerExtensions.some((extension) => entry.name.endsWith(extension)))
+    : [];
   if (players.length !== 1) {
-    throw new Error(`No Linux player in ${buildFolder}: build it there first (expected ${name}.x86_64, or one *.x86_64 to rename; found ${players.length}).`);
+    throw new Error(`No Linux player in ${buildFolder}: build it there first (expected ${name}.x86_64 or ${name}.arm64, or one such player to rename; found ${players.length}).`);
   }
 
-  const baseName = players[0].name.slice(0, -'.x86_64'.length);
+  const extension = playerExtensions.find((ending) => players[0].name.endsWith(ending));
+  const expected = join(buildFolder, `${name}${extension}`);
+  const baseName = players[0].name.slice(0, -extension.length);
   renameSync(join(buildFolder, `${baseName}_Data`), join(buildFolder, `${name}_Data`));
   renameSync(join(buildFolder, players[0].name), expected);
-  say('', `Renamed ${players[0].name} to ${name}.x86_64, and its _Data folder with it.`);
+  say('', `Renamed ${players[0].name} to ${name}${extension}, and its _Data folder with it.`);
   return expected;
+}
+
+// Whether a player executable is an arm64 build, which a Docker host starts in its arm64 server container.
+export function isArm64Player(executable) {
+  return executable.endsWith('.arm64');
 }
 
 // Why taskset on the host refuses a CPU list such as 0-1 or 2-11, or '' when it accepts the list.
@@ -444,7 +518,7 @@ export function getRunningPlayerIds(host, processIds, name) {
   return stdout
     .split(/\r?\n/)
     .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line))
-    .filter((fields) => fields && fields[2].includes(`/${name}.x86_64`))
+    .filter((fields) => fields && playerExtensions.some((extension) => fields[2].includes(`/${name}${extension}`)))
     .map((fields) => Number(fields[1]));
 }
 
