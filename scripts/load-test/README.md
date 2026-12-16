@@ -17,13 +17,15 @@ Options are written `--kebab-case`; the PowerShell-style `-PascalCase` names of 
 
 The server and the bots are Linux players, so they run on a Linux host, picked by the operating system. `--host wsl|docker|local` or `PROJECT_S_LOAD_TEST_HOST` picks another.
 
-| Machine | Host                                                                                                        | Use it for         |
-| :------ | :---------------------------------------------------------------------------------------------------------- | :----------------- |
-| Windows | WSL2, the distribution named `Ubuntu`, or the one `--distribution` or `PROJECT_S_WSL_DISTRIBUTION` names    | The M0 numbers     |
-| Linux   | The machine itself (`--host local`); `tc` runs through `sudo -n`, so run `sudo -v` first when netem is used | The M0 numbers     |
-| macOS   | A Docker container, `project-s-load-test`, or the one `--container` or `PROJECT_S_DOCKER_CONTAINER` names   | Checking the setup |
+| Machine | Host                                                                                                        | Use it for                                   |
+| :------ | :---------------------------------------------------------------------------------------------------------- | :------------------------------------------- |
+| Windows | WSL2, the distribution named `Ubuntu`, or the one `--distribution` or `PROJECT_S_WSL_DISTRIBUTION` names    | The M0 numbers                               |
+| Linux   | The machine itself (`--host local`); `tc` runs through `sudo -n`, so run `sudo -v` first when netem is used | The M0 numbers                               |
+| macOS   | A Docker container, `project-s-load-test`, or the one `--container` or `PROJECT_S_DOCKER_CONTAINER` names   | Local arm64 estimates, with the arm64 server |
 
-On WSL the scripts never use the WSL default distribution, which Docker Desktop may have taken. On macOS the first command creates the container from `ubuntu:24.04` with `curl`, `iproute2` and `procps`, the repository mounted at `/project-s` and the `NET_ADMIN` capability for `tc`; it then sleeps until stopped, so the players it runs survive between commands. Remove it with `docker rm -f project-s-load-test` to have it created again. The Linux players are x86_64 only (Unity has no arm64 client player), so on an Apple silicon Mac the container is `linux/amd64` and Docker emulates it with Rosetta. The players are IL2CPP builds, which Rosetta runs; a Mono player crashes there at startup, in its JIT. They run slower than they would natively, and the step script warns that the run checks the scripts, not the M0 numbers. Take those on Windows or Linux.
+On WSL the scripts never use the WSL default distribution, which Docker Desktop may have taken. On macOS the first command creates the container from `ubuntu:24.04` with `curl`, `iproute2` and `procps`, the repository mounted at `/project-s` and the `NET_ADMIN` capability for `tc`; it then sleeps until stopped, so the players it runs survive between commands. Remove it with `docker rm -f project-s-load-test` to have it created again. The Linux players are x86_64 only (Unity has no arm64 client player), so on an Apple silicon Mac the container is `linux/amd64` and Docker emulates it with Rosetta. The players are IL2CPP builds, which Rosetta runs; a Mono player crashes there at startup, in its JIT. They run slower than they would natively.
+
+On an Apple silicon Mac, measure the server natively instead: build the `LinuxServerArm64` profile (Linux, ARM64 architecture, Dedicated Server) into `Build/LinuxServerArm64/project-s-server.arm64` and pass `--build-folder Build/LinuxServerArm64` to `load-test:server`, or `--server-build-folder Build/LinuxServerArm64` to `load-test:steps`. The scripts then start the server in a second container, `project-s-load-test-server` (`linux/arm64`), that joins the network and the process list of the players' container, so the bots reach it on `127.0.0.1`, netem on `lo` delays both, and Alloy, `ps` and `kill` in the players' container see it. The scripts create it again when the players' container restarts. Only the bots stay emulated, and the step script labels the numbers local arm64 estimates. They differ from an x86_64 VPS more than a Windows or Linux run does, the bots' memory (about 240 MB each, emulated) sets how many steps fit in Docker Desktop's memory limit, and `taskset` pins virtual CPUs that macOS moves between performance and efficiency cores, so the numbers are noisier.
 
 ## Prerequisites
 
@@ -63,7 +65,7 @@ Never both at once: the delays add up.
 
 In this order, on one commit.
 
-1. **Builds.** Build the `LinuxServer` profile into `Build/LinuxServer/` and the `LinuxBotClient` profile into `Build/LinuxBotClient/`, each with its profile active (built from another active platform, IL2CPP reports no Linux sysroot), both release builds of the same commit with nothing uncommitted, and `Metrics.IsEnabled` true in `ServerConfig.json`. The step script prints the commit it runs from; it must be the one built.
+1. **Builds.** Build the `LinuxServer` profile into `Build/LinuxServer/` (on an Apple silicon Mac, `LinuxServerArm64` into `Build/LinuxServerArm64/`) and the `LinuxBotClient` profile into `Build/LinuxBotClient/`, each with its profile active (built from another active platform, IL2CPP reports no Linux sysroot), both release builds of the same commit with nothing uncommitted, and `Metrics.IsEnabled` true in `ServerConfig.json`. The step script prints the commit it runs from; it must be the one built.
 2. **Alloy.** `npm run ops:alloy` in a second terminal, left running for every run.
 3. **Smoke check.** `npm run load-test:server`, then `npm run load-test:bots -- --count 2`. In Grafana **Explore**, `namedprocess_namegroup_num_procs{groupname=~"project-s-server|project-s-bot"}` returns one series per group (1 and 2), and every dashboard panel shows data. Then `npm run load-test:stop`.
 4. **Steps.**
@@ -72,19 +74,20 @@ In this order, on one commit.
    npm run load-test:steps -- --server-cores 0-3 --bot-cores 4-15 --netem-delay-milliseconds 75
    ```
 
-   | Parameter                    | Default               | Meaning                                                           |
-   | :--------------------------- | :-------------------- | :---------------------------------------------------------------- |
-   | `--steps`                    | `50,100,150,200`      | Bot counts, each above the one before                             |
-   | `--settle-minutes`           | `2`                   | Wait after the step's bots are added, before the hold             |
-   | `--step-minutes`             | `10`                  | The hold: the steady part the numbers are read over               |
-   | `--server-cores`             | not pinned            | The server's CPU list                                             |
-   | `--bot-cores`                | not pinned            | The bots' CPU list                                                |
-   | `--netem-delay-milliseconds` | `0` (none)            | Delay per packet on `lo`; the round trip grows by twice the value |
-   | `--config-path`              | the build's copy      | Another `ServerConfig.json` for the server                        |
-   | `--metrics-port`             | `9464`                | `Metrics.Port` in the server config                               |
-   | `--host`                     | by system             | `wsl`, `docker` or `local` (Linux host)                           |
-   | `--distribution`             | `Ubuntu`              | The WSL distribution                                              |
-   | `--container`                | `project-s-load-test` | The Docker container                                              |
+   | Parameter                    | Default               | Meaning                                                            |
+   | :--------------------------- | :-------------------- | :----------------------------------------------------------------- |
+   | `--steps`                    | `50,100,150,200`      | Bot counts, each above the one before                              |
+   | `--settle-minutes`           | `2`                   | Wait after the step's bots are added, before the hold              |
+   | `--step-minutes`             | `10`                  | The hold: the steady part the numbers are read over                |
+   | `--server-cores`             | not pinned            | The server's CPU list                                              |
+   | `--bot-cores`                | not pinned            | The bots' CPU list                                                 |
+   | `--netem-delay-milliseconds` | `0` (none)            | Delay per packet on `lo`; the round trip grows by twice the value  |
+   | `--server-build-folder`      | `Build/LinuxServer`   | The server build; `Build/LinuxServerArm64` on an Apple silicon Mac |
+   | `--config-path`              | the build's copy      | Another `ServerConfig.json` for the server                         |
+   | `--metrics-port`             | `9464`                | `Metrics.Port` in the server config                                |
+   | `--host`                     | by system             | `wsl`, `docker` or `local` (Linux host)                            |
+   | `--distribution`             | `Ubuntu`              | The WSL distribution                                               |
+   | `--container`                | `project-s-load-test` | The Docker container                                               |
 
    The script prints the run record (commit, machine, host, cores, latency), starts the server and waits for its metrics, then for each step adds bots until the step's count is connected (bots lost in an earlier step are replaced), settles, holds, and prints the step's block. It samples every 5 seconds and stops at the first step where more than 5% of its bots are not connected, the server no longer runs, or less than 10% of the host's memory is available, and prints the step and the reason. At the end it prints the results table, stops the bots and the server and removes the latency. It exits 0 when every step held.
 

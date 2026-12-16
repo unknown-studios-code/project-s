@@ -4,17 +4,21 @@
 //   npm run load-test:server -- --distribution Ubuntu-24.04
 //   npm run load-test:server -- --build-folder Build/LinuxServer --config-path Assets/_Project/Data/Server/ServerConfig.json
 //   npm run load-test:server -- --cores 0-1
+//   npm run load-test:server -- --build-folder Build/LinuxServerArm64
 //
 // Build the LinuxServer profile into Build/LinuxServer/ first. The server runs headless and reads the
 // ServerConfig.json the build step copied next to it, or --config-path. Its log goes to Logs/load-test/server.log,
 // the file the metrics agent tails, and its process ID to Logs/load-test/server.pid; npm run load-test:stop stops it.
 // --cores pins the server to a CPU list of the host (taskset -c). The host is WSL2, Docker or this machine (_lib.mjs).
+// An arm64 server (LinuxServerArm64 profile, built as project-s-server.arm64) runs natively on an Apple silicon Mac:
+// Docker starts it in an arm64 container that shares the players' network and processes.
 // Exits 0 once the server process has started, or when one already runs.
 import { mkdirSync, rmSync } from 'node:fs';
 import {
   addCpuAffinity,
   getRunningPlayerIds,
   header,
+  isArm64Player,
   hostOptions,
   logFolder,
   parseOptions,
@@ -68,7 +72,12 @@ export async function startServer(host, { buildFolder, configPath, cores }) {
     command.push('-serverConfig', host.path(resolveProjectPath(configPath)));
   }
 
-  host.start(addCpuAffinity(host, cores, command));
+  const serverCommand = addCpuAffinity(host, cores, command);
+  if (isArm64Player(executable) && host.startArm64) {
+    host.startArm64(serverCommand);
+  } else {
+    host.start(serverCommand);
+  }
 
   const deadline = Date.now() + startTimeoutSeconds * 1000;
   while (Date.now() < deadline) {

@@ -5,6 +5,7 @@
 //   npm run load-test:steps -- --steps 50,100,150,200 --settle-minutes 2 --step-minutes 10
 //   npm run load-test:steps -- --server-cores 0-3 --bot-cores 4-11 --netem-delay-milliseconds 75
 //   npm run load-test:steps -- --steps 150 --settle-minutes 10 --step-minutes 50
+//   npm run load-test:steps -- --server-build-folder Build/LinuxServerArm64
 //
 // scripts/load-test/README.md is the run guide: build LinuxServer and LinuxBotClient and start Alloy first. A step
 // fails when more than 5% of its bots are not connected, when the server stops, or when less than 10% of the host's
@@ -12,7 +13,8 @@
 // reads itself from the server's /metrics and from /proc. --server-cores and --bot-cores pin the server and the bots
 // to CPU lists of the host (taskset -c). --netem-delay-milliseconds delays every packet on the host's loopback as
 // root, so the round trip between bots and server grows by twice the value. The bots, the server and the delay are
-// removed at the end, Ctrl+C included; the output is kept in Logs/load-test/load-steps.log.
+// removed at the end, Ctrl+C included; the output is kept in Logs/load-test/load-steps.log. --server-build-folder
+// picks the server build: on an Apple silicon Mac, Build/LinuxServerArm64 runs the server natively.
 // Exits 0 when every step passes, 1 when a step fails or the run cannot start.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -25,11 +27,14 @@ import {
   getRunningPlayerIds,
   header,
   hostOptions,
+  isArm64Player,
   logFolder,
   parseOptions,
   projectRoot,
   readProcessIdFile,
   resolveHost,
+  resolvePlayerExecutable,
+  resolveProjectPath,
   runWhenMain,
   say,
   serverExecutableName,
@@ -76,7 +81,7 @@ awk '$1 == "MemTotal:" { print "load_test_host_memory_total_kibibytes", $2 }
      $1 == "MemAvailable:" { print "load_test_host_memory_available_kibibytes", $2 }' /proc/meminfo
 
 # The command line check keeps a reused process ID from being read as the server.
-if process=$(ps -o rss=,args= -p "$server_pid") && [[ $process == *"/$server_name.x86_64"* ]]; then
+if process=$(ps -o rss=,args= -p "$server_pid") && [[ $process == *"/$server_name.x86_64"* || $process == *"/$server_name.arm64"* ]]; then
     read -r resident _ <<<"$process"
     echo "load_test_server_resident_kibibytes $resident"
 fi
@@ -93,6 +98,7 @@ const runOptions = {
   botCores: { type: 'string', default: '' },
   netemDelayMilliseconds: { type: 'int', min: 0, max: 5000, default: 0 },
   configPath: { type: 'string', default: '' },
+  serverBuildFolder: { type: 'string', default: 'Build/LinuxServer' },
   metricsPort: { type: 'int', min: 1, max: 65535, default: 9464 },
 };
 
@@ -374,7 +380,12 @@ class LoadSteps {
     say('', `      latency        ${latency}`);
     say('', `      steps          ${this.steps.join(', ')} bots; settle ${options.settleMinutes} min, hold ${options.stepMinutes} min each`);
     if (this.host.kind === 'docker' && process.arch === 'arm64') {
-      say('yellow', 'WARN  the x86_64 players run emulated on this arm64 Mac: use this run to check the scripts, not for the M0 numbers.');
+      const executable = resolvePlayerExecutable(resolveProjectPath(options.serverBuildFolder), serverExecutableName);
+      if (isArm64Player(executable)) {
+        say('yellow', 'NOTE  the arm64 server runs natively and the x86_64 bots emulated on this Mac: label the numbers as local arm64 estimates.');
+      } else {
+        say('yellow', 'WARN  the x86_64 server runs emulated on this arm64 Mac: build LinuxServerArm64 and pass --server-build-folder Build/LinuxServerArm64 for numbers.');
+      }
     }
   }
 
@@ -437,7 +448,7 @@ class LoadSteps {
     }
 
     this.serverStarted = true;
-    if ((await startServer(this.host, { buildFolder: 'Build/LinuxServer', configPath: options.configPath, cores: options.serverCores })) !== 0) {
+    if ((await startServer(this.host, { buildFolder: options.serverBuildFolder, configPath: options.configPath, cores: options.serverCores })) !== 0) {
       return 1;
     }
 
