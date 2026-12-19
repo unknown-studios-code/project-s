@@ -2,7 +2,7 @@
 
 Most of this project's rules are checks, and every check says what to change: write the code, run the checks, and treat a failure message as the instruction.
 
-- `npm run check` recompiles through the open Editor, then runs what the CI Format Check and EditorConfig Check jobs run: CSharpier (layout), `dotnet format` with `.editorconfig` (naming, IDE style, Unity analyzers, StyleCop, banned APIs, selected .NET rules, XML docs), Prettier, stylelint (USS), `scripts/checks/source.ps1` (comment forms, subscriptions, UXML classes, ASCII identifiers) `scripts/checks/assets.ps1` (`.meta` files, Git LFS, file names) and cspell (`cspell.json`: GDD Glossary terms, forbidden third-party names).
+- `npm run check` recompiles through the open Editor, then runs what the CI Format Check and EditorConfig Check jobs run: CSharpier (layout), `dotnet format` with `.editorconfig` (naming, IDE style, Unity analyzers, StyleCop, banned APIs, selected .NET rules, XML docs), Prettier, stylelint (USS), `scripts/checks/source.mjs` (comment forms, subscriptions, UXML classes, ASCII identifiers) `scripts/checks/assets.mjs` (`.meta` files, Git LFS, file names) and cspell (`cspell.json`: GDD Glossary terms, forbidden third-party names).
 - `npm run unity:test:editmode` runs the EditMode suite, including every test in `Tests/EditMode/Architecture/`.
 - Each project assembly compiles with warnings as errors (`csc.rsp`).
 
@@ -16,7 +16,7 @@ Most of this project's rules are checks, and every check says what to change: wr
   1. an existing analyzer rule turned on in `.editorconfig`;
   2. an entry in `.config/banned-symbols/BannedSymbols.<List>.txt` (`<doc id>;<what to do instead>`, one line per overload);
   3. an EditMode test in `Tests/EditMode/Architecture/` whose failure message states the fix (`IlInstructions` reads method bodies);
-  4. a pattern in `scripts/checks/source.ps1` or `scripts/checks/assets.ps1`, or a stylelint rule for USS.
+  4. a pattern in `scripts/checks/source.mjs` or `scripts/checks/assets.mjs`, or a stylelint rule for USS.
 
   Prove the check with a temporary file that breaks it, then delete the file and fix the existing occurrences, so no example of the old pattern remains to be copied. Write prose only when no check can express the rule.
 
@@ -26,6 +26,7 @@ Most of this project's rules are checks, and every check says what to change: wr
 - **Rule 9 (Warnings Are Errors In Project Assemblies):** Each `ProjectS` assembly folder has a `csc.rsp` holding only `-warnaserror+`, so an unused variable or an obsolete API fails the compile while third-party code keeps its warnings. Unity reads every word of that file as an argument, so it holds no comments. A new assembly gets the same file.
 - **Rule 10 (New Scripts Match The Template):** A `.cs` you create with a file tool skips the Editor's script template, so match it: the namespace is `ProjectS.` plus the folder path (`NamespaceFolderTests`), there are no empty `Start` or `Update` methods, and one type per file named after it. Then run `npm run unity:recompile`, so the Editor imports the file, writes its `.meta` and lists it in a `.csproj`.
 - **Rule 11 (Commit Only When Asked):** Leave changes in the working tree and report them. Commit or push only when the user asks, through the `create-commit` skill; a request for a pull request is a request to push.
+- **Rule 12 (Scripts Are Node):** Project scripts are `.mjs` files run by Node, which every npm script already needs, so one file serves macOS, Windows and Linux CI. Write a new one in Node too, not PowerShell or a shell script, and start child processes with an argument array rather than a shell command line.
 
 ## When A Check Fails
 

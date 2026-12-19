@@ -37,11 +37,11 @@
 
 Runs commitlint on the pull request title with the same `commitlint.config.mjs` the `commit-msg` hook uses, so commits and titles share one rule set: `type(scope): subject`, a scope from `scope-enum`, a lowercase subject, no final period and at most 72 characters. The `skip-title-check` label bypasses it.
 
-It runs on `pull_request_target`, which checks out the base branch, never the pull request's code. Dependabot titles pass because `dependabot.yml` sets the `ci(deps)` and `build(deps)` prefixes.
+It runs on `pull_request`, because GitHub blocks `pull_request_target` on public repositories by default, and checks out the base branch's commit, never the pull request's code, so a pull request cannot change the rules its title is checked against. Dependabot titles pass because `dependabot.yml` sets the `ci(deps)` and `build(deps)` prefixes.
 
 ### Format Check
 
-- **Format Check** runs CSharpier on `Assets/_Project/Scripts`, Prettier on JSON, Markdown and YAML, stylelint on USS, `scripts/checks/source.ps1` (comment forms, lambda subscriptions, `#pragma` reasons, BEM classes, ASCII identifiers) and `scripts/checks/assets.ps1` (`.meta` files, Git LFS, file names).
+- **Format Check** runs CSharpier on `Assets/_Project/Scripts`, Prettier on JSON, Markdown and YAML, stylelint on USS, `scripts/checks/source.mjs` (comment forms, lambda subscriptions, `#pragma` reasons, BEM classes, ASCII identifiers) and `scripts/checks/assets.mjs` (`.meta` files, Git LFS, file names).
 - **EditorConfig Check** boots Unity to generate the C# project files through `ProjectS.Editor.Automation.SolutionSync.Sync`, then runs `dotnet format --verify-no-changes` so the rules in `.editorconfig` (naming, IDE analyzers, Unity analyzers, and the StyleCop, banned API and XML documentation analyzers that `Directory.Build.props` adds) are enforced.
 
 ### Secret Scan
@@ -54,8 +54,8 @@ Edit Mode and Play Mode tests run through `game-ci/unity-test-runner`, with code
 
 ### Builds
 
-- **Windows Client** builds `StandaloneWindows64` with the Mono backend on a Linux runner. An IL2CPP release build needs a Windows runner.
-- **macOS Client** builds `StandaloneOSX` with the Mono backend on a Linux runner. A signed and notarized IL2CPP release build needs a macOS runner.
+- **Windows Client** builds `StandaloneWindows64` with the IL2CPP backend on a `windows-2022` runner, in the GameCI Windows IL2CPP container: IL2CPP for Windows builds only on Windows. GameCI's Windows script cannot set up the git credentials, so the job clones FishNet Pro on the runner into `Packages/` first, as an embedded package.
+- **macOS Client** builds `StandaloneOSX` with the IL2CPP backend on a `macos-latest` runner, with Unity installed on the runner by Unity's standalone CLI before unity-builder runs: IL2CPP for macOS builds only on macOS, and unity-builder's own install goes through Unity Hub, whose version 4 no longer installs headless. Both clients pass `-standaloneBuildSubtarget Player`, because a Library restored from the Linux Server job would otherwise build a server. Signing and notarization are not set up yet.
 - **Linux Server** builds `StandaloneLinux64` with `-standaloneBuildSubtarget Server`, the headless authoritative server. The Dedicated Server package strips client-only content.
 
 ### Sync Labels

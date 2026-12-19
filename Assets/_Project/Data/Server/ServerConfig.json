@@ -1,0 +1,41 @@
+{
+  "Network": {
+    "Port": 7770,
+    "MaximumClients": 250,
+    "LatencySimulation": {
+      "IsEnabled": true,
+      "RoundTripMilliseconds": 150
+    }
+  },
+  "Movement": {
+    "SpeedMetersPerSecond": 5,
+    "DisplacementToleranceRatio": 1.1
+  },
+  "Combat": {
+    "BasicAttack": {
+      "WindupMilliseconds": 250,
+      "ActiveMilliseconds": 100,
+      "RecoveryMilliseconds": 350,
+      "CooldownMilliseconds": 800,
+      "Damage": 10,
+      "ReachMeters": 2,
+      "RadiusMeters": 1,
+      "HeightMeters": 2,
+      "MaximumTargets": 5
+    },
+    "Dodge": {
+      "InvulnerabilityMilliseconds": 350,
+      "CooldownMilliseconds": 1000,
+      "DistanceMeters": 4
+    },
+    "MaximumHealth": 100,
+    "MaximumRewindMilliseconds": 300,
+    "MaximumAttackRequestsPerSecond": 5,
+    "RespawnMilliseconds": 3000
+  },
+  "Metrics": {
+    "IsEnabled": true,
+    "Port": 9464,
+    "MaxWindowSeconds": 5
+  }
+}

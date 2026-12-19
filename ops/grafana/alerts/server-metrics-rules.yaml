@@ -1,0 +1,82 @@
+# Alert rules on the Project S server's metrics, in the Prometheus rule-file format. Import them into Grafana Cloud as
+# Grafana-managed rules with the stack's Prometheus data source (ops/grafana/README.md, "Alert rules"). Every rule
+# routes by its labels to the contact point the notification policy names; no contact point, token or webhook URL is
+# in this file. The thresholds come from PJST-47's load tests on the arm64 server (ops/grafana/README.md, Alert rules).
+groups:
+  - name: project-s-server
+    interval: 1m
+    rules:
+      - alert: ProjectSTickRateLow
+        expr: >-
+          sum by (host) (rate(project_s_ticks_total[1m]))
+          < 0.95 * max by (host) (project_s_tick_rate_configured_hertz)
+        for: 2m
+        labels:
+          service: project-s-server
+          severity: critical
+        annotations:
+          summary: "Tick rate below 95% of the configured rate on {{ $labels.host }}"
+          description: "The dedicated server ran {{ $value | humanize }} ticks per second for 2 minutes, under 95% of the rate its TimeManager is set to."
+
+      - alert: ProjectSTickDurationHigh
+        expr: >-
+          sum by (host) (rate(project_s_tick_duration_seconds_sum[1m]))
+          / sum by (host) (rate(project_s_tick_duration_seconds_count[1m]))
+          > 0.5 / max by (host) (project_s_tick_rate_configured_hertz)
+        for: 5m
+        labels:
+          service: project-s-server
+          severity: warning
+        annotations:
+          summary: "Average tick above half the tick interval on {{ $labels.host }}"
+          description: "Ticks averaged {{ $value | humanizeDuration }} for 5 minutes, more than half the tick interval: the server is close to dropping ticks."
+
+      - alert: ProjectSHostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels:
+          service: project-s-host
+          severity: critical
+        annotations:
+          summary: "Less than 10% memory available on {{ $labels.host }}"
+          description: "Only {{ $value | humanizePercentage }} of the host's memory has been available for 5 minutes."
+
+      # 16384 bytes per second (about 56 MiB an hour). In PJST-47's 60-minute run at 100 players, a running server grew
+      # at most 2.2 KB/s over 30 minutes, and 50 players joining within 30 minutes add about 9 KB/s. The rule waits until
+      # one server process has run for the whole window: its start fills 240 MB in minutes, and with no process the
+      # exporter reports 0 bytes and a start time in year zero, so either would read as growth.
+      - alert: ProjectSServerMemoryGrowing
+        expr: >-
+          deriv(namedprocess_namegroup_memory_bytes{groupname="project-s-server", memtype="resident"}[30m])
+          > 16384
+          and on (host) (time() - namedprocess_namegroup_oldest_start_time_seconds{groupname="project-s-server"}) > 1800
+          and on (host) min_over_time(namedprocess_namegroup_num_procs{groupname="project-s-server"}[30m]) > 0
+        for: 5m
+        labels:
+          service: project-s-server
+          severity: warning
+        annotations:
+          summary: "Server resident memory growing on {{ $labels.host }}"
+          description: "The dedicated server's resident memory grew {{ $value | humanize1024 }}B per second over the last 30 minutes: look for a leak."
+
+      # No data: the server stopped publishing ticks (crashed, hung, or its endpoint failed to start).
+      - alert: ProjectSServerMetricsMissing
+        expr: absent_over_time(project_s_ticks_total[5m])
+        for: 0m
+        labels:
+          service: project-s-server
+          severity: critical
+        annotations:
+          summary: "No tick metrics from the dedicated server for 5 minutes"
+          description: "project_s_ticks_total has no samples in the last 5 minutes: the server or its metrics endpoint is down."
+
+      # No data: the host or its Alloy agent stopped sending anything.
+      - alert: ProjectSHostMetricsMissing
+        expr: absent_over_time(node_cpu_seconds_total[5m])
+        for: 0m
+        labels:
+          service: project-s-host
+          severity: critical
+        annotations:
+          summary: "No host metrics for 5 minutes"
+          description: "node_cpu_seconds_total has no samples in the last 5 minutes: the host or its Alloy agent is down."

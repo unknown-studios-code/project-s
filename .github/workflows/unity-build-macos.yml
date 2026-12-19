@@ -1,4 +1,5 @@
-# Builds the macOS client player with the Mono backend and uploads it as an artifact.
+# Builds the macOS client player with the IL2CPP backend and uploads it as an artifact. IL2CPP for macOS builds only
+# on macOS, so this job runs on a macOS runner, with Unity installed on the runner by Unity's CLI instead of a container.
 # Runs on pull requests to main and on demand.
 name: Unity Build (macOS Client)
 
@@ -25,8 +26,9 @@ jobs:
   build-macos:
     name: Build macOS Client
     if: github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: macos-latest
+    # IL2CPP compiles C++ for both Apple silicon and Intel; a build with no Library cache takes much longer than Mono.
+    timeout-minutes: 120
 
     steps:
       - name: Checkout repository
@@ -43,14 +45,29 @@ jobs:
       - name: Set up Git LFS
         uses: ./.github/actions/lfs-setup
 
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+      # WORKAROUND: unity-builder installs the Editor through the Unity Hub app, and Hub 4 dropped its headless install
+      # command. Install the Editor with Unity's standalone CLI into the folder unity-builder checks, so it skips its own
+      # install. Remove this step once unity-builder installs through the CLI.
+      - name: Install Unity Editor
+        env:
+          UNITY_CLI_VERSION: 1.3.0
+        run: |
+          editors=/Applications/Unity/Hub/Editor
+          sudo mkdir -p "$editors"
+          sudo chown "$(whoami)" "$editors"
+          curl -fsSL https://unity.com/install.sh -o "$RUNNER_TEMP/unity-cli-install.sh"
+          bash "$RUNNER_TEMP/unity-cli-install.sh"
+          "$HOME/.unity/bin/unity" install "$UNITY_VERSION" --module mac-il2cpp --download-directory "$editors" --accept-eula --yes
+          test -x "$editors/$UNITY_VERSION/Unity.app/Contents/MacOS/Unity"
 
       - name: Build macOS client
         uses: ./.github/actions/unity-build
         with:
           unity-version: ${{ env.UNITY_VERSION }}
           target-platform: StandaloneOSX
+          # A restored Library can come from the Linux server job, whose subtarget is Server, and unity-builder's default
+          # subtarget keeps whatever the Library holds. Name the client subtarget so the player is never built as a server.
+          custom-parameters: -standaloneBuildSubtarget Player
           library-cache-prefix: Library-macOS
           unity-cache-version: ${{ env.UNITY_CACHE_VERSION }}
           unity-license: ${{ secrets.UNITY_LICENSE }}
