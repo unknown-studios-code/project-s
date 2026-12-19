@@ -46,11 +46,39 @@ jobs:
       - name: Set up Git LFS
         uses: ./.github/actions/lfs-setup
 
+      # WORKAROUND: unity-builder's Windows container sets up the git credentials with a PowerShell script that splits
+      # each url."...".insteadOf key into several arguments, so git rejects them and Unity cannot fetch the private
+      # FishNet Pro package. Clone it on the runner into Packages/ instead, where Unity takes an embedded package over
+      # the manifest's git dependency. The token reaches git through its environment, never a URL or the command line.
+      # Remove this step once unity-builder's set_gitcredential.ps1 quotes those keys.
+      - name: Embed FishNet Pro
+        shell: bash
+        env:
+          FISHNET_PRO_TOKEN: ${{ secrets.FISHNET_PRO_TOKEN }}
+        run: |
+          package=com.firstgeargames.fishnet
+          source=$(node -p "require('./Packages/manifest.json').dependencies['$package']")
+          url=${source%%#*}
+          ref=${source#*#}
+          if [[ "$url" == "$source" || -z "$ref" ]]; then
+            echo "::error::Packages/manifest.json names $package without a #tag: $source"
+            exit 1
+          fi
+          auth=$(printf 'x-access-token:%s' "$FISHNET_PRO_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git clone --quiet --depth 1 --branch "$ref" "$url" "Packages/$package"
+          rm -rf "Packages/$package/.git"
+          test -f "Packages/$package/package.json"
+
       - name: Build Windows client
         uses: ./.github/actions/unity-build
         with:
           unity-version: ${{ env.UNITY_VERSION }}
           target-platform: StandaloneWindows64
+          # A restored Library can come from the Linux server job, whose subtarget is Server, and unity-builder's default
+          # subtarget keeps whatever the Library holds. Name the client subtarget so the player is never built as a server.
+          custom-parameters: -standaloneBuildSubtarget Player
           library-cache-prefix: Library-Windows
           unity-cache-version: ${{ env.UNITY_CACHE_VERSION }}
           unity-license: ${{ secrets.UNITY_LICENSE }}

@@ -65,6 +65,9 @@ jobs:
         with:
           unity-version: ${{ env.UNITY_VERSION }}
           target-platform: StandaloneOSX
+          # A restored Library can come from the Linux server job, whose subtarget is Server, and unity-builder's default
+          # subtarget keeps whatever the Library holds. Name the client subtarget so the player is never built as a server.
+          custom-parameters: -standaloneBuildSubtarget Player
           library-cache-prefix: Library-macOS
           unity-cache-version: ${{ env.UNITY_CACHE_VERSION }}
           unity-license: ${{ secrets.UNITY_LICENSE }}
