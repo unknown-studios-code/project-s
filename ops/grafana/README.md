@@ -94,7 +94,7 @@ The rules are kept in the Prometheus rule-file format, because a Grafana Cloud s
 
 1. **Alerting > Alert rules > More > Import alert rules** (Import to Grafana-managed rules), source **Prometheus YAML file**, file `alerts/server-metrics-rules.yaml`, target data source `grafanacloud-<stack>-prom`. Under **Additional settings**, create the target folder `Project S` with **New folder**, and turn **Pause imported alerting rules** off: the importer pauses rules by default, and a paused rule never fires.
 2. The importer offers only Prometheus data sources, so create the rule in `alerts/server-log-rules.yaml` by hand with **New alert rule**:
-   - Name `ProjectSServerErrorLines`; data source `grafanacloud-<stack>-logs`, query in **Code** mode as the file's `expr` without `> 10`; alert condition **Is above** `10`.
+   - Name `ProjectSServerErrorLines`; data source `grafanacloud-<stack>-logs`, query in **Code** mode as the file's `expr` without `> 0`; alert condition **Is above** `0`.
    - Folder `Project S`, labels `service=project-s-server` and `severity=warning`, a new evaluation group `project-s-server-logs` every `1m`, pending period **None**.
    - Under **Configure no data and error handling**, set **Alert state if no data** to **Normal**. A healthy server writes no error lines, so the query returns nothing, and Grafana's default No Data state would notify on every evaluation.
    - Contact point `project-s-ops`, and the file's summary and description.
@@ -103,17 +103,17 @@ The rules are kept in the Prometheus rule-file format, because a Grafana Cloud s
 
 3. In **Alert rules**, filter by `namespace:"Project S"`: the 7 rules read **Normal** while the server and Alloy run.
 
-| Rule                           | Fires when                                                                                 |
-| :----------------------------- | :----------------------------------------------------------------------------------------- |
-| `ProjectSTickRateLow`          | The real tick rate stays below 95% of the configured rate for 2 minutes                    |
-| `ProjectSTickDurationHigh`     | The average tick stays above half the tick interval for 5 minutes                          |
-| `ProjectSHostMemoryLow`        | Less than 10% of the host's memory stays available for 5 minutes                           |
-| `ProjectSServerMemoryGrowing`  | The server's resident memory grows faster than the threshold over 30 minutes (PLACEHOLDER) |
-| `ProjectSServerMetricsMissing` | No data: `project_s_ticks_total` has no sample for 5 minutes (server or endpoint down)     |
-| `ProjectSHostMetricsMissing`   | No data: `node_cpu_seconds_total` has no sample for 5 minutes (host or Alloy down)         |
-| `ProjectSServerErrorLines`     | More than 10 error lines in 5 minutes (PLACEHOLDER)                                        |
+| Rule                           | Fires when                                                                                                  |
+| :----------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| `ProjectSTickRateLow`          | The real tick rate stays below 95% of the configured rate for 2 minutes                                     |
+| `ProjectSTickDurationHigh`     | The average tick stays above half the tick interval for 5 minutes                                           |
+| `ProjectSHostMemoryLow`        | Less than 10% of the host's memory stays available for 5 minutes                                            |
+| `ProjectSServerMemoryGrowing`  | The server's resident memory grows faster than 16 KiB/s over 30 minutes, once one process has run that long |
+| `ProjectSServerMetricsMissing` | No data: `project_s_ticks_total` has no sample for 5 minutes (server or endpoint down)                      |
+| `ProjectSHostMetricsMissing`   | No data: `node_cpu_seconds_total` has no sample for 5 minutes (host or Alloy down)                          |
+| `ProjectSServerErrorLines`     | Any error line in 5 minutes                                                                                 |
 
-The two no-data rules use `absent_over_time`, so they fire on their own result rather than on Grafana's no-data state; the imported rules stay normal when a query returns nothing, and the log rule does once its no-data state is set to Normal as above. They watch one host: with several hosts, add a rule per `host`. PJST-47's 60-minute run sets the two PLACEHOLDER thresholds. PJST-61 adds the rule on `project_s_telemetry_events_dropped_total`.
+The two no-data rules use `absent_over_time`, so they fire on their own result rather than on Grafana's no-data state; the imported rules stay normal when a query returns nothing, and the log rule does once its no-data state is set to Normal as above. They watch one host: with several hosts, add a rule per `host`. PJST-47's 60-minute run at 100 players set the two thresholds: the server grew at most 2.2 KB/s once running, and wrote no error line. PJST-61 adds the rule on `project_s_telemetry_events_dropped_total`.
 
 After importing and tuning, export the `Project S` folder's rules (**Export**, YAML) into this folder as `alerts/grafana-managed-rules.yaml`, and the dashboard (**Share > Export > Export for sharing externally**) over `dashboards/server-overview.json`, so the repository holds what the stack runs. Check the exported files name the contact point only and carry no token or URL before committing them.
 

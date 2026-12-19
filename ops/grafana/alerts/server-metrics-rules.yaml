@@ -1,7 +1,7 @@
 # Alert rules on the Project S server's metrics, in the Prometheus rule-file format. Import them into Grafana Cloud as
 # Grafana-managed rules with the stack's Prometheus data source (ops/grafana/README.md, "Alert rules"). Every rule
 # routes by its labels to the contact point the notification policy names; no contact point, token or webhook URL is
-# in this file. Thresholds marked PLACEHOLDER are set from PJST-47's 60-minute load test.
+# in this file. The thresholds come from PJST-47's load tests on the arm64 server (ops/grafana/README.md, Alert rules).
 groups:
   - name: project-s-server
     interval: 1m
@@ -41,12 +41,16 @@ groups:
           summary: "Less than 10% memory available on {{ $labels.host }}"
           description: "Only {{ $value | humanizePercentage }} of the host's memory has been available for 5 minutes."
 
-      # PLACEHOLDER: 16384 bytes per second (about 56 MiB an hour) until PJST-47's 60-minute run measures the real
-      # growth of a healthy server.
+      # 16384 bytes per second (about 56 MiB an hour). In PJST-47's 60-minute run at 100 players, a running server grew
+      # at most 2.2 KB/s over 30 minutes, and 50 players joining within 30 minutes add about 9 KB/s. The rule waits until
+      # one server process has run for the whole window: its start fills 240 MB in minutes, and with no process the
+      # exporter reports 0 bytes and a start time in year zero, so either would read as growth.
       - alert: ProjectSServerMemoryGrowing
         expr: >-
           deriv(namedprocess_namegroup_memory_bytes{groupname="project-s-server", memtype="resident"}[30m])
           > 16384
+          and on (host) (time() - namedprocess_namegroup_oldest_start_time_seconds{groupname="project-s-server"}) > 1800
+          and on (host) min_over_time(namedprocess_namegroup_num_procs{groupname="project-s-server"}[30m]) > 0
         for: 5m
         labels:
           service: project-s-server

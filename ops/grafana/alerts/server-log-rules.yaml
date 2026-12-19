@@ -7,9 +7,9 @@ groups:
   - name: project-s-server-logs
     interval: 1m
     rules:
-      # PLACEHOLDER: 10 error lines in 5 minutes until PJST-47's load test shows how many a healthy server writes.
+      # Any error line: in PJST-47's 60-minute run at 100 players, all 57011 of the server's log lines were info lines.
       - alert: ProjectSServerErrorLines
-        expr: sum by (host) (count_over_time({service="project-s-server", level="error"}[5m])) > 10
+        expr: sum by (host) (count_over_time({service="project-s-server", level="error"}[5m])) > 0
         for: 0m
         labels:
           service: project-s-server
