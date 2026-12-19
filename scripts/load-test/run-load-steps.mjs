@@ -9,7 +9,7 @@
 //
 // scripts/load-test/README.md is the run guide: build LinuxServer and LinuxBotClient and start Alloy first. A step
 // fails when more than 5% of its bots are not connected, when the server stops, or when less than 10% of the host's
-// memory is available. Each step prints its windows in UTC, to read the Grafana dashboard over, and what this script
+// memory is available, and does not start when its new bots would leave less than that. Each step prints its windows in UTC, to read the Grafana dashboard over, and what this script
 // reads itself from the server's /metrics and from /proc. --server-cores and --bot-cores pin the server and the bots
 // to CPU lists of the host (taskset -c). --netem-delay-milliseconds delays every packet on the host's loopback as
 // root, so the round trip between bots and server grows by twice the value. The bots, the server and the delay are
@@ -152,6 +152,7 @@ class LoadSteps {
     this.serverStarted = false;
     this.botsStarted = false;
     this.delayAdded = false;
+    this.baselineUsedKib = null;
     this.interrupted = false;
     this.cleaning = null;
   }
@@ -194,6 +195,34 @@ class LoadSteps {
   // The share of the host's memory still available, or null when /proc/meminfo could not be read.
   static availableMemoryRatio(sample) {
     return sample.hostTotalKib && sample.hostAvailableKib !== null ? sample.hostAvailableKib / sample.hostTotalKib : null;
+  }
+
+  // The host memory in use, or null when /proc/meminfo could not be read.
+  static usedMemoryKib(sample) {
+    return sample.hostTotalKib && sample.hostAvailableKib !== null ? sample.hostTotalKib - sample.hostAvailableKib : null;
+  }
+
+  // Why adding count bots would leave less than 10% of the host's memory available, or '' when they fit or no bot runs
+  // yet to measure. Each new bot is taken to use what the running bots use on average: the memory in use now, less
+  // what was in use before the first bot, over the connected bots. Checking before the bots start keeps the host's
+  // out-of-memory killer from stopping the server, which it picks first as the largest process.
+  memoryShortfall(count) {
+    const sample = this.readSample();
+    const used = LoadSteps.usedMemoryKib(sample);
+    if (used === null || this.baselineUsedKib === null || sample.botsConnected === 0) {
+      return '';
+    }
+
+    const perBotKib = Math.max(0, used - this.baselineUsedKib) / sample.botsConnected;
+    const availableAfter = (sample.hostAvailableKib - count * perBotKib) / sample.hostTotalKib;
+    if (availableAfter >= minimumAvailableMemoryRatio) {
+      return '';
+    }
+    return (
+      `${count} more bots at about ${formatNumber(perBotKib / 1024, 0)} MB each would leave ` +
+      `${formatNumber(Math.max(0, 100 * availableAfter), 0)}% of the host's memory available, under 10%: ` +
+      'this host cannot run the step, so the cap it measures is the last step that held.'
+    );
   }
 
   // Real ticks per second between two samples with metrics.
@@ -468,10 +497,12 @@ class LoadSteps {
       return 1;
     }
     this.configuredTickRate = sample.tickRateHertz;
+    this.baselineUsedKib = LoadSteps.usedMemoryKib(sample);
     say('green', `OK    the server publishes its metrics; its configured tick rate is ${formatNumber(sample.tickRateHertz, 0)} per second.`);
 
     const records = [];
     let failure = '';
+    let unstartedStep = null;
     for (let index = 0; index < this.steps.length && !failure; index++) {
       const target = this.steps[index];
       header(`load test -- step ${index + 1} of ${this.steps.length}: ${target} bots`);
@@ -480,6 +511,12 @@ class LoadSteps {
       // Bots lost in an earlier step are replaced, so each step starts with its full count.
       this.botsStarted = true;
       const toAdd = target - getBotStatus(this.host).connected;
+      failure = toAdd > 0 ? this.memoryShortfall(toAdd) : '';
+      if (failure) {
+        say('red', `FAIL  step ${index + 1} (${target} bots) did not start: ${failure}`);
+        unstartedStep = { number: index + 1, bots: target };
+        break;
+      }
       if (toAdd > 0) {
         await startBots(this.host, {
           count: toAdd,
@@ -510,7 +547,8 @@ class LoadSteps {
     header('load test -- results');
     say('', formatTable(records));
     if (failure) {
-      say('red', `FAIL  stopped at step ${records.length} of ${this.steps.length}, ${records[records.length - 1].Bots} bots: ${failure}`);
+      const stopped = unstartedStep ?? { number: records.length, bots: records[records.length - 1].Bots };
+      say('red', `FAIL  stopped at step ${stopped.number} of ${this.steps.length}, ${stopped.bots} bots: ${failure}`);
       return 1;
     }
 

@@ -25,7 +25,7 @@ The server and the bots are Linux players, so they run on a Linux host, picked b
 
 On WSL the scripts never use the WSL default distribution, which Docker Desktop may have taken. On macOS the first command creates the container from `ubuntu:24.04` with `curl`, `iproute2` and `procps`, the repository mounted at `/project-s` and the `NET_ADMIN` capability for `tc`; it then sleeps until stopped, so the players it runs survive between commands. Remove it with `docker rm -f project-s-load-test` to have it created again. The Linux players are x86_64 only (Unity has no arm64 client player), so on an Apple silicon Mac the container is `linux/amd64` and Docker emulates it with Rosetta. The players are IL2CPP builds, which Rosetta runs; a Mono player crashes there at startup, in its JIT. They run slower than they would natively.
 
-On an Apple silicon Mac, measure the server natively instead: build the `LinuxServerArm64` profile (Linux, ARM64 architecture, Dedicated Server) into `Build/LinuxServerArm64/project-s-server.arm64` and pass `--build-folder Build/LinuxServerArm64` to `load-test:server`, or `--server-build-folder Build/LinuxServerArm64` to `load-test:steps`. The scripts then start the server in a second container, `project-s-load-test-server` (`linux/arm64`), that joins the network and the process list of the players' container, so the bots reach it on `127.0.0.1`, netem on `lo` delays both, and Alloy, `ps` and `kill` in the players' container see it. The scripts create it again when the players' container restarts. Only the bots stay emulated, and the step script labels the numbers local arm64 estimates. They differ from an x86_64 VPS more than a Windows or Linux run does, the bots' memory (about 240 MB each, emulated) sets how many steps fit in Docker Desktop's memory limit, and `taskset` pins virtual CPUs that macOS moves between performance and efficiency cores, so the numbers are noisier.
+On an Apple silicon Mac, measure the server natively instead: build the `LinuxServerArm64` profile (Linux, ARM64 architecture, Dedicated Server) into `Build/LinuxServerArm64/project-s-server.arm64` and pass `--build-folder Build/LinuxServerArm64` to `load-test:server`, or `--server-build-folder Build/LinuxServerArm64` to `load-test:steps`. The scripts then start the server in a second container, `project-s-load-test-server` (`linux/arm64`), that joins the network and the process list of the players' container, so the bots reach it on `127.0.0.1`, netem on `lo` delays both, and Alloy, `ps` and `kill` in the players' container see it. The scripts create it again when the players' container restarts. Only the bots stay emulated, and the step script labels the numbers local arm64 estimates. They differ from an x86_64 VPS more than a Windows or Linux run does, the bots' memory (about 185 to 240 MB each, emulated) sets how many steps fit in Docker Desktop's memory limit, and `taskset` pins virtual CPUs that macOS moves between performance and efficiency cores, so the numbers are noisier.
 
 ## Prerequisites
 
@@ -89,7 +89,7 @@ In this order, on one commit.
    | `--distribution`             | `Ubuntu`              | The WSL distribution                                               |
    | `--container`                | `project-s-load-test` | The Docker container                                               |
 
-   The script prints the run record (commit, machine, host, cores, latency), starts the server and waits for its metrics, then for each step adds bots until the step's count is connected (bots lost in an earlier step are replaced), settles, holds, and prints the step's block. It samples every 5 seconds and stops at the first step where more than 5% of its bots are not connected, the server no longer runs, or less than 10% of the host's memory is available, and prints the step and the reason. At the end it prints the results table, stops the bots and the server and removes the latency. It exits 0 when every step held.
+   The script prints the run record (commit, machine, host, cores, latency), starts the server and waits for its metrics, then for each step adds bots until the step's count is connected (bots lost in an earlier step are replaced), settles, holds, and prints the step's block. It samples every 5 seconds and stops at the first step where more than 5% of its bots are not connected, the server no longer runs, or less than 10% of the host's memory is available, and prints the step and the reason. Before a step adds bots, it estimates each new bot's memory from the bots already running and does not start the step when they would leave less than 10% available: otherwise the host's out-of-memory killer stops the server, its largest process, before the step can fail on its own. At the end it prints the results table, stops the bots and the server and removes the latency. It exits 0 when every step held.
 
 5. **Numbers and the instance cap**, below.
 6. **The 60-minute run**, below.
@@ -119,7 +119,7 @@ Record with the results: the run record the script prints, the `.wslconfig` valu
 The cap is the highest step where the real tick rate stays at the configured rate (30 per second) and the average tick stays under half the tick interval (16.7 ms); each block prints both next to their limits. State which reached its limit first:
 
 - **The server**, when the tick rate or the tick duration broke while the machine had room.
-- **The machine**, when the run stopped on memory, or the **Host CPU** panel sat near the host's processor count, or the bots' cores were saturated (**Process CPU**, `project-s-bot`) so bots fell behind or dropped. The cap is then "at least" the last step that held.
+- **The machine**, when the run stopped on memory or a step did not start for lack of it, or the **Host CPU** panel sat near the host's processor count, or the bots' cores were saturated (**Process CPU**, `project-s-bot`) so bots fell behind or dropped. The cap is then "at least" the last step that held.
 
 ## 60-minute run
 
@@ -136,7 +136,7 @@ The bots play 60 minutes: the settle is minutes 0 to 10 and the hold minutes 10 
 - **Tick rate at the configured rate for the whole run**: the **Tick rate** panel stays at 30 over the hour, and the script's `Tick/s min` is within a tick of it (a 5-second interval can count one tick more or less).
 - **Server memory stable**: the script's `server memory` line gives the resident memory at minute 10 and minute 60; the change is within 10%.
 
-If memory grows, take two Memory Profiler snapshots of a development server build, at minutes 10 and 60, and attach them to a new task. This run also sets the two PLACEHOLDER alert thresholds in `ops/grafana/alerts/` (`ops/grafana/README.md`, Alert rules).
+If memory grows, take two Memory Profiler snapshots of a development server build, at minutes 10 and 60, and attach them to a new task. A run with new results also checks the two alert thresholds in `ops/grafana/alerts/` (`ops/grafana/README.md`, Alert rules).
 
 ## After the runs
 
