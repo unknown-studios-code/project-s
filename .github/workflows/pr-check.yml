@@ -2,14 +2,15 @@
 # hook: type(scope): subject, a scope from scope-enum, at most 72 characters. The skip-title-check label
 # skips it. Runs when a pull request is opened, edited, updated or relabeled.
 
-# Security: pull_request_target runs with the base branch's code and a token that can read the
-# repository. The checkout below takes the base branch (the default for this event), never the
-# pull request's head, and the title reaches the shell only through an environment variable.
+# Security: GitHub blocks pull_request_target on public repositories by default, and a title check needs no
+# secrets, so this runs on pull_request with a read-only token. The checkout takes the base branch's commit, never
+# the pull request's head, so a pull request cannot loosen commitlint.config.mjs to pass its own title. The title
+# reaches the shell only through an environment variable.
 
 name: PR Check
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
@@ -43,6 +44,7 @@ jobs:
       - name: Checkout base branch
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Validate required CI variables

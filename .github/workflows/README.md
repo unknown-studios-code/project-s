@@ -37,7 +37,7 @@
 
 Runs commitlint on the pull request title with the same `commitlint.config.mjs` the `commit-msg` hook uses, so commits and titles share one rule set: `type(scope): subject`, a scope from `scope-enum`, a lowercase subject, no final period and at most 72 characters. The `skip-title-check` label bypasses it.
 
-It runs on `pull_request_target`, which checks out the base branch, never the pull request's code. Dependabot titles pass because `dependabot.yml` sets the `ci(deps)` and `build(deps)` prefixes.
+It runs on `pull_request`, because GitHub blocks `pull_request_target` on public repositories by default, and checks out the base branch's commit, never the pull request's code, so a pull request cannot change the rules its title is checked against. Dependabot titles pass because `dependabot.yml` sets the `ci(deps)` and `build(deps)` prefixes.
 
 ### Format Check
 
