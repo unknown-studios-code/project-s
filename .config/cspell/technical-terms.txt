@@ -13,7 +13,9 @@ inputsystem
 Ldfld
 Ldftn
 Ldvirtftn
+Lerp
 Loki
+Mathf
 memoryprofiler
 mscorlib
 netem
@@ -25,6 +27,7 @@ PROJECTNAMESPACE
 Prometheus
 Reimports
 Respawner
+Rolloff
 ROOTNAMESPACEBEGIN
 Scriptable
 slnx

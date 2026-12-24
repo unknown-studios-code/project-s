@@ -1,5 +1,3 @@
-using ProjectS.Shared.Characters;
-using ProjectS.Shared.Combat;
 using ProjectS.Simulation.Combat;
 using Unity.Profiling;
 using UnityEngine;
@@ -7,100 +5,61 @@ using UnityEngine;
 namespace ProjectS.Client.Combat
 {
     /// <summary>
-    /// Placeholder presentation of a swing: shows a mesh of the hitbox in front of the character, turned to the
-    /// attack's aim, from the moment the attack starts on this client until its Active state ends. It follows the
-    /// states the attack rules reach on this client's ticks, so it shows the same windows the server decides with.
-    /// A refused attack hides it at once, and so does a dodge, which cancels a swing in its Windup.
+    /// Shows the slash of a swing where its hitbox is, turned to the attack's aim, for as long as the hitbox is open. The
+    /// Windup before it is the body's to show (<c>CharacterAnimationView</c>), so the slash means "this is hitting now".
     /// </summary>
     public sealed class SwingView : MonoBehaviour
     {
         private static readonly ProfilerMarker _updateMarker = new("SwingView.Update");
 
         [SerializeField]
-        [Tooltip("The CharacterCombat whose swings this view shows.")]
-        private CharacterCombat _combat;
+        [Tooltip("The tracker of the character whose swings this view shows.")]
+        private CombatActionTracker _actions;
 
         [SerializeField]
-        [Tooltip("The pivot at the character's feet that holds the swing mesh; it turns to the attack's aim.")]
+        [Tooltip("The pivot at the character's feet that holds the slash mesh; it turns to the attack's aim.")]
         private Transform _pivot;
 
         [SerializeField]
-        [Tooltip("The placeholder mesh of the hitbox, shown during Windup and Active.")]
-        private Renderer _swingRenderer;
+        [Tooltip("The slash, a mesh as wide and as far as the server's hitbox, shown during Active.")]
+        private Renderer _slashRenderer;
 
-        private CombatTimeline _timeline;
-        private Quaternion _aim;
-        private bool _isSwinging;
+        [SerializeField]
+        [Tooltip("The trigger capsule the server checks hits against. Every character has the same one.")]
+        private CapsuleCollider _hitCapsule;
 
         private void OnEnable()
         {
-            _combat.AttackStarted += OnCombatAttackStarted;
-            _combat.AttackRejected += OnCombatAttackRejected;
-            _combat.DodgeStarted += OnCombatDodgeStarted;
-            Hide();
+            _slashRenderer.enabled = false;
         }
 
         private void Update()
         {
-            if (!_isSwinging)
-            {
-                return;
-            }
-
             using (_updateMarker.Auto())
             {
-                CombatActionState state = _combat.Rules.Value.AdvanceTo(_timeline, _combat.TimeManager.LocalTick).State;
-                if (state is CombatActionState.Windup or CombatActionState.Active)
+                bool isHitboxOpen = _actions.GetTimeline().State == CombatActionState.Active;
+                if (isHitboxOpen)
                 {
                     // The character can turn during the swing; the hitbox keeps the aim the attack was sent with.
-                    _pivot.rotation = _aim;
-                    return;
+                    _pivot.rotation = _actions.AttackAim;
                 }
 
-                Hide();
+                if (_slashRenderer.enabled != isHitboxOpen)
+                {
+                    _slashRenderer.enabled = isHitboxOpen;
+                }
             }
         }
 
         private void OnDisable()
         {
-            _combat.AttackStarted -= OnCombatAttackStarted;
-            _combat.AttackRejected -= OnCombatAttackRejected;
-            _combat.DodgeStarted -= OnCombatDodgeStarted;
-            Hide();
+            _slashRenderer.enabled = false;
         }
 
-        private void OnCombatAttackStarted(ushort aimYaw)
+        /// <summary>Gets the ground a swing of this character hits, read from the slash and the body it shows.</summary>
+        internal SwingFootprint GetFootprint()
         {
-            // Until the server's settings arrive there are no timings to show a swing with.
-            if (!_combat.Rules.HasValue)
-            {
-                return;
-            }
-
-            _timeline = _combat.Rules.Value.StartAttack(default, _combat.TimeManager.LocalTick);
-            _aim = Quaternion.Euler(0f, MoveInputQuantization.ToYawDegrees(aimYaw), 0f);
-            _pivot.rotation = _aim;
-            _swingRenderer.enabled = true;
-            _isSwinging = true;
-        }
-
-        private void OnCombatAttackRejected(AttackRejectionReason reason)
-        {
-            // Every reason means the same here: the server never started the swing this view shows.
-            _ = reason;
-            Hide();
-        }
-
-        private void OnCombatDodgeStarted()
-        {
-            // Dodge is refused during Active, so a swing still shown is in its Windup: the dodge cancelled it.
-            Hide();
-        }
-
-        private void Hide()
-        {
-            _isSwinging = false;
-            _swingRenderer.enabled = false;
+            return new SwingFootprint(_slashRenderer.localBounds, _hitCapsule.radius);
         }
     }
 }

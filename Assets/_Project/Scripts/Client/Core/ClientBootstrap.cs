@@ -3,6 +3,7 @@ using FishNet.Managing;
 using FishNet.Managing.Client;
 using FishNet.Object;
 using FishNet.Transporting;
+using ProjectS.Client.Audio;
 using ProjectS.Client.Bots;
 using ProjectS.Client.Characters;
 using ProjectS.Client.Combat;
@@ -18,9 +19,10 @@ namespace ProjectS.Client.Core
     /// </summary>
     /// <remarks>
     /// With <c>-bot</c> the character reads a <see cref="BotInputSource"/> instead of the player's devices, and the
-    /// client spends its time on the netcode: it runs at the tick rate, leaves the camera rig and the characters'
-    /// swing, hit flash and dodge views off, and quits with an error code when its connection stops, since a bot
-    /// never reconnects. Release builds carry no debug UI; in the Editor and development builds a bot keeps it.
+    /// client spends its time on the netcode: it runs at the tick rate, leaves the camera rig, the hit feedback and the
+    /// characters' animation, sound, swing, hit flash and dodge views off, and quits with an error code when its
+    /// connection stops, since a bot never reconnects. Release builds carry no debug UI; in the Editor and development
+    /// builds a bot keeps it.
     /// </remarks>
     public sealed class ClientBootstrap : MonoBehaviour
     {
@@ -39,9 +41,14 @@ namespace ProjectS.Client.Core
         [Tooltip("The camera rig that follows the character the player owns.")]
         private CharacterCameraRig _cameraRig;
 
+        [SerializeField]
+        [Tooltip("What shakes that camera when the player deals or takes a hit.")]
+        private HitCameraShake _hitCameraShake;
+
         private ClientCommandLine _commandLine;
         private BotController _botController;
         private LocalCharacterBinder _characterBinder;
+        private LocalHitFeedback _hitFeedback;
 
         private bool IsBot => _commandLine.Bot.IsEnabled;
 
@@ -64,6 +71,7 @@ namespace ProjectS.Client.Core
 
             // Bound before connecting, so the settings the server sends on arrival are not missed.
             _characterBinder = new LocalCharacterBinder(clientManager, input, _cameraRig);
+            _hitFeedback = IsBot ? null : new LocalHitFeedback(clientManager, _hitCameraShake);
         }
 
         private void Start()
@@ -85,6 +93,8 @@ namespace ProjectS.Client.Core
             clientManager.Objects.OnSpawnedAdd -= OnClientObjectsSpawnedAdd;
             _characterBinder.Dispose();
             _characterBinder = null;
+            _hitFeedback?.Dispose();
+            _hitFeedback = null;
             _botController?.Dispose();
             _botController = null;
         }
@@ -125,7 +135,10 @@ namespace ProjectS.Client.Core
 
         private void OnClientObjectsSpawnedAdd(int objectId, NetworkObject spawned)
         {
-            // A bot shows nothing, so the placeholder swing, hit flash and dodge tint of every character stay off.
+            // A bot shows nothing, so every character's animation, sounds, slash, hit flash and dodge tint stay off.
+            DisableView<CharacterAnimationView>(spawned);
+            DisableView<CharacterSoundView>(spawned);
+            DisableView<AudioSource>(spawned);
             DisableView<SwingView>(spawned);
             DisableView<HitFlashView>(spawned);
             DisableView<DodgeView>(spawned);

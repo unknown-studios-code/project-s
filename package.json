@@ -55,6 +55,8 @@
     "check:spell": "cspell --no-progress",
     "check:uss": "stylelint \"Assets/_Project/**/*.uss\" --allow-empty-input",
     "commit": "cz",
+    "content:combat-sounds": "node scripts/combat-sounds/build-combat-sounds.mjs",
+    "content:player-animations": "node scripts/player-animations/build-player-animations.mjs",
     "dev:server": "node scripts/unity/run-server.mjs",
     "dev:server:build": "node scripts/unity/build-server.mjs",
     "format": "npm run unity:recompile && npm run format:dotnet && npm run format:csharpier && npm run format:prettier",

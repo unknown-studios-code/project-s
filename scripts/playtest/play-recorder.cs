@@ -10,6 +10,7 @@ using FishNet.Managing;
 using FishNet.Object;
 using ProjectS.Shared.Characters;
 using ProjectS.Shared.Combat;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -18,7 +19,7 @@ public static class PlayRecorderEntry
 {
     public static string Start(string scenario)
     {
-        var go = new GameObject("PlayRecorder") { hideFlags = HideFlags.DontSave };
+        var go = new GameObject("PlayRecorder");
         UnityEngine.Object.DontDestroyOnLoad(go);
         go.AddComponent<PlayRecorder>().Scenario = scenario;
         return "started " + scenario;
@@ -39,12 +40,21 @@ public sealed class PlayRecorder : MonoBehaviour
     private NetworkManager _nm;
     private PlayerCharacter _me, _other;
     private float _t0, _scenarioTime, _nextAttack, _pressAt = -1f, _lastDodge = -10f;
-    private int _swingsSeen, _shot;
+    private int _swingsSeen, _swingsMade, _shot;
     private bool _finished;
     private Camera _camera;
+    private Transform _leftFoot, _rightFoot, _sword;
+    private Renderer _slash;
+    private Vector3 _swordTip;
+    private CinemachineBrain _brain;
+    private Animator _animator, _otherAnimator;
+    private AudioSource _audio, _otherAudio;
+    private float _nextShot;
     // Compiling this file freezes the Editor for most of a second, so the scenario starts once that has passed; the report
     // leaves out the frames before it (settleSeconds in report.mjs).
     private const float SettleSeconds = 1.5f;
+    // One swing in this many is made at nothing in the chase, to prove that only a hit is felt.
+    private const int SwingsPerMiss = 4;
 
     // Reaction times to try, in seconds after the swing appears; -1 does not dodge, to prove the swing would have hit.
     private static readonly float[] Delays = { 0f, 0.1f, 0.2f, 0.25f, 0.3f, 0.35f, -1f };
@@ -57,9 +67,10 @@ public sealed class PlayRecorder : MonoBehaviour
         _mouse = InputSystem.AddDevice<Mouse>("RecorderMouse");
         _nm = FindFirstObjectByType<NetworkManager>();
         _camera = Camera.main;
+        _brain = _camera.GetComponent<CinemachineBrain>();
         _t0 = Time.realtimeSinceStartup;
         Application.onBeforeRender += Record;
-        _frames.AppendLine("t,dt,tick,rootX,rootZ,rootYaw,grX,grZ,grYaw,camX,camZ,camYaw,keys,oRootX,oRootZ,oGrX,oGrZ,hp,ohp,rtt");
+        _frames.AppendLine("t,dt,tick,rootX,rootZ,rootYaw,grX,grZ,grYaw,camX,camZ,camYaw,keys,oRootX,oRootZ,oGrX,oGrZ,hp,ohp,rtt,grY,lfX,lfY,lfZ,rfX,rfY,rfZ,blade,slash,pose,oPose,shake,sound,oSound");
     }
 
     private void OnDestroy()
@@ -77,10 +88,31 @@ public sealed class PlayRecorder : MonoBehaviour
         foreach (NetworkObject n in _nm.ClientManager.Objects.Spawned.Values)
         {
             if (!n.TryGetComponent(out PlayerCharacter c)) continue;
-            if (n.IsOwner && _me == null) { _me = c; Hook(c, "me"); }
-            else if (!n.IsOwner && _other == null) { _other = c; Hook(c, "other"); }
+            if (n.IsOwner && _me == null) { _me = c; Hook(c, "me"); FindBody(c); _animator = c.GetComponentInChildren<Animator>(); _audio = c.GetComponent<AudioSource>(); }
+            else if (!n.IsOwner && _other == null) { _other = c; Hook(c, "other"); _otherAnimator = c.GetComponentInChildren<Animator>(); _otherAudio = c.GetComponent<AudioSource>(); }
         }
         return _me != null && _other != null;
+    }
+
+    // The bones and the sword the screen shows, which is what a player judges the feet and the strike by.
+    private void FindBody(PlayerCharacter c)
+    {
+        foreach (Transform part in c.GetComponentsInChildren<Transform>(true))
+        {
+            if (part.name == "Ball_L") _leftFoot = part;
+            else if (part.name == "Ball_R") _rightFoot = part;
+            else if (part.name == "Sword") _sword = part;
+            else if (part.name == "Slash") _slash = part.GetComponent<Renderer>();
+        }
+        _swordTip = Vector3.up * _sword.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.max.y;
+    }
+
+    // Where the tip of the blade is around the character, in degrees clockwise from its front.
+    private float BladeBearing()
+    {
+        Transform graphic = _me.Movement.Graphic;
+        Vector3 to = _sword.TransformPoint(_swordTip) - graphic.position;
+        return Mathf.DeltaAngle(graphic.eulerAngles.y, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
     }
 
     private void Hook(PlayerCharacter c, string who)
@@ -121,19 +153,22 @@ public sealed class PlayRecorder : MonoBehaviour
         if (button != _button) { _button = button; if (button) Log("press.attack"); }
         InputSystem.QueueStateEvent(_keyboard, new KeyboardState(new List<Key>(_keys).ToArray()));
         InputSystem.QueueStateEvent(_mouse, new MouseState { delta = _look, buttons = (ushort)(_button ? 1 : 0) });
-        float limit = Scenario == "move" ? 17f : Scenario == "shots" ? 6f : Scenario == "dodge" ? 75f : 50f;
+        float limit = Scenario == "move" ? 22f : Scenario == "shots" ? 6f : Scenario == "dodge" ? 75f : 50f;
         if (_scenarioTime > limit) Finish();
     }
 
     private void Move(float s)
     {
-        Set(Key.W, (s > 1 && s < 3) || (s > 12 && s < 16));
-        bool strafe = s > 4 && s < 8;
-        int half = (int)((s - 4) / 0.5f);
-        Set(Key.D, strafe && half % 2 == 0);
-        Set(Key.A, strafe && half % 2 == 1);
-        Set(Key.Space, (s > 9 && s < 9.1f) || (s > 10.6f && s < 10.7f));
-        if (s > 13 && s < 15) _look.x = 900f * Time.unscaledDeltaTime;
+        Set(Key.W, (s > 1 && s < 3) || (s > 14 && s < 18));
+        // Two seconds each way, because foot slip is measured on whole steps at full speed, then a change every half second,
+        // because that is what shows a snap. As long to the right as to the left, so it ends where it began.
+        bool strafe = s > 4 && s < 10;
+        bool right = s < 6 || (s > 8 && (int)((s - 8) / 0.5f) % 2 == 0);
+        Set(Key.D, strafe && right);
+        Set(Key.A, strafe && !right);
+        Set(Key.S, s > 19 && s < 21);
+        Set(Key.Space, (s > 11 && s < 11.1f) || (s > 12.6f && s < 12.7f));
+        if (s > 15 && s < 17) _look.x = 900f * Time.unscaledDeltaTime;
     }
 
     private float AimAt(Vector3 target)
@@ -148,12 +183,15 @@ public sealed class PlayRecorder : MonoBehaviour
     private bool Chase()
     {
         // A person aims at what the screen shows, so the graphic is the target.
-        Vector3 shown = _other.Movement.Graphic.position;
-        float error = AimAt(shown);
-        float distance = Vector3.Distance(shown, _me.Movement.Graphic.position);
-        Set(Key.W, distance > 1.9f);
-        if (distance < 2.4f && Mathf.Abs(error) < 8f && Time.unscaledTime > _nextAttack)
+        Vector3 shown = _other.Movement.Graphic.position, mine = _me.Movement.Graphic.position;
+        bool isMiss = _swingsMade % SwingsPerMiss == SwingsPerMiss - 1 && Time.unscaledTime > _nextAttack;
+        float error = AimAt(isMiss ? 2f * mine - shown : shown);
+        float distance = Vector3.Distance(shown, mine);
+        Set(Key.W, distance > 1.9f && !isMiss);
+        // A deliberate miss needs no opponent in reach: waiting for one would leave the character standing with its back turned.
+        if ((isMiss || distance < 2.4f) && Mathf.Abs(error) < 8f && Time.unscaledTime > _nextAttack)
         {
+            _swingsMade++;
             // The client drops a press made inside the cooldown, so the next one waits it out with a little to spare.
             _nextAttack = Time.unscaledTime + (float)(_me.Combat.Rules.Value.Timings.CooldownTicks * _nm.TimeManager.TickDelta) + 0.1f;
             return true;
@@ -173,17 +211,36 @@ public sealed class PlayRecorder : MonoBehaviour
     {
         AimAt(_other.Movement.Graphic.position);
         bool press = _scenarioTime > 2f && _scenarioTime < 2.05f;
-        if (_scenarioTime > 1.9f && _shot < 24) { ScreenCapture.CaptureScreenshot($"Logs/playtest/{Scenario}/{_shot:00}.png"); Log("shot." + _shot); _shot++; }
+        if (_scenarioTime > 1.9f && _scenarioTime >= _nextShot && _shot < 24)
+        {
+            // Spread over the whole swing and a little after it, however long the server makes it.
+            var timings = _me.Combat.Rules.Value.Timings;
+            float swing = (float)((timings.WindupTicks + timings.ActiveTicks + timings.RecoveryTicks) * _nm.TimeManager.TickDelta);
+            _nextShot = _scenarioTime + (swing + 0.3f) / 24f;
+            ScreenCapture.CaptureScreenshot($"Logs/playtest/{Scenario}/{_shot:00}.png");
+            Log("shot." + _shot);
+            _shot++;
+        }
         return press;
     }
 
     private void Record()
     {
         if (_finished || _me == null || _other == null) return;
+        Vector3 lf = _leftFoot.position, rf = _rightFoot.position;
         Vector3 r = _me.transform.position, g = _me.Movement.Graphic.position, c = _camera.transform.position, o = _other.transform.position, og = _other.Movement.Graphic.position;
-        _frames.AppendFormat(CultureInfo.InvariantCulture, "{0:F5},{1:F5},{2},{3:F4},{4:F4},{5:F2},{6:F4},{7:F4},{8:F2},{9:F4},{10:F4},{11:F2},{12},{13:F4},{14:F4},{15:F4},{16:F4},{17},{18},{19}\n",
+        _frames.AppendFormat(CultureInfo.InvariantCulture, "{0:F5},{1:F5},{2},{3:F4},{4:F4},{5:F2},{6:F4},{7:F4},{8:F2},{9:F4},{10:F4},{11:F2},{12},{13:F4},{14:F4},{15:F4},{16:F4},{17},{18},{19},{20:F4},{21:F4},{22:F4},{23:F4},{24:F4},{25:F4},{26:F4},{27:F2},{28},{29:F2},{30:F2},{31:F5},{32},{33}\n",
             Time.realtimeSinceStartup - _t0, Time.unscaledDeltaTime, _nm.TimeManager.LocalTick, r.x, r.z, _me.transform.eulerAngles.y, g.x, g.z, _me.Movement.Graphic.eulerAngles.y,
-            c.x, c.z, _camera.transform.eulerAngles.y, string.Join("+", _keys), o.x, o.z, og.x, og.z, _me.Health.Current, _other.Health.Current, _nm.TimeManager.RoundTripTime);
+            c.x, c.z, _camera.transform.eulerAngles.y, string.Join("+", _keys), o.x, o.z, og.x, og.z, _me.Health.Current, _other.Health.Current, _nm.TimeManager.RoundTripTime,
+            g.y, lf.x, lf.y, lf.z, rf.x, rf.y, rf.z, BladeBearing(), _slash.enabled ? 1 : 0,
+            _animator.speed, _otherAnimator.speed, ShakeMeters(), _audio.isPlaying ? 1 : 0, _otherAudio.isPlaying ? 1 : 0);
+    }
+
+    // How far the camera is from where it orbits to: what a shake moves it by.
+    private float ShakeMeters()
+    {
+        ICinemachineCamera active = _brain.ActiveVirtualCamera;
+        return active == null ? 0f : Vector3.Distance(_camera.transform.position, active.State.RawPosition);
     }
 
     private void Finish()
