@@ -1,16 +1,12 @@
 // Plays a combat scenario by itself at the server's simulated latency, measures what a player would see, and prints it.
 //
-//   npm run playtest -- --scenario move     run, stop, strafe, turn and dodge: input delay, smoothness and foot slip
-//   npm run playtest -- --scenario chase    chase a moving bot and swing at it: do hits on screen count, does the blade
-//                                           strike when they do, and are they felt (pause, camera shake, sound)?
-//   npm run playtest -- --scenario dodge    dodge a bot's swings after set reaction times: how late is too late, and is a
-//                                           hit felt while a dodged one is not?
-//   npm run playtest -- --scenario jump     jump on the spot, out of a run and into swings, dodge in the air, and cheat: how
-//                                           high and how long, do air swings count, and does the server refuse the rest?
-//   npm run playtest -- --scenario cover    let a bot swing through a pillar, swing back through it, then fight in the
-//                                           open: does the pillar protect both, and do the same swings hit without it?
-//   npm run playtest -- --scenario shots    one swing, as a series of screenshots
+//   npm run playtest                        list the scenarios and what each one answers
+//   npm run playtest -- --scenario chase    play one
+//   npm run playtest -- --scenario chase --check    only compile its play.cs, in the open Editor; needs no builds
 //   npm run playtest -- --scenario dodge --windup-milliseconds 500
+//
+// A scenario is a folder under scenarios/: play.cs presses the keys, and scenario.mjs says how long it plays, against which
+// bot, and which numbers it prints. A new folder is a new scenario; nothing else names it.
 //
 // Build the server first (npm run dev:server:build), and a client for the bot: the MacClient profile with Development
 // Build on, into Build/MacClientDevelopment/project-s.app (--client names another executable). The Editor must be open,
@@ -21,25 +17,33 @@
 // Exits 0 when the run finished; the numbers are for reading, not a pass or fail.
 import { spawn } from 'node:child_process';
 import { createSocket } from 'node:dgram';
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseOptions, runWhenMain, sleep } from '../load-test/_lib.mjs';
 import { header, projectRoot, runUnity, say, unityEditorOpen } from '../unity/_lib.mjs';
-import { report } from './report.mjs';
+import { readRecording, reportCommon, settleSeconds } from './recording.mjs';
 
-const recorder = 'scripts/playtest/play-recorder.cs';
+const scenarioFolder = join(projectRoot, 'scripts/playtest/scenarios');
 const roles = 'Unity.Multiplayer.Editor.EditorMultiplayerRolesManager.ActiveMultiplayerRoleMask';
 const flags = 'Unity.Multiplayer.MultiplayerRoleFlags';
-const wanderingBot = ['-botEngageMeters', '0.1', '-botWanderMeters', '12'];
-const scenarios = {
-  move: { seconds: 47, bot: wanderingBot },
-  chase: { seconds: 75, bot: wanderingBot },
-  dodge: { seconds: 100, bot: [] },
-  jump: { seconds: 78, bot: [...wanderingBot, '-botJumpChance', '0.2'] },
-  // Against the pillar the bodies stand 2.5 m apart, so the bot has to swing from a little farther than it does by itself.
-  cover: { seconds: 56, bot: ['-botReachMeters', '2.8'] },
-  shots: { seconds: 30, bot: [] },
-};
+// How much longer than its scenario a run may take: the recorder compiles, waits for the client to settle and writes its files.
+const spareSeconds = 25;
+
+const scenarioNames = () =>
+  readdirSync(scenarioFolder, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+const loadScenario = async (name) => (await import(pathToFileURL(join(scenarioFolder, name, 'scenario.mjs')).href)).scenario;
+
+// The Editor compiles one file, so the recorder and what it plays are written into one.
+function writeRecorder(name, folder) {
+  const parts = [join(projectRoot, 'scripts/playtest/play-recorder.cs'), join(scenarioFolder, name, 'play.cs')];
+  const path = join(folder, 'recorder.cs');
+  writeFileSync(path, parts.map((part) => readFileSync(part, 'utf8')).join('\n'));
+  return path;
+}
 
 function evaluate(code) {
   return runUnity(['command', 'script', 'eval', '--code', code, '--project-path', projectRoot, '--result-only', '--no-banner']).stdout.trim();
@@ -89,6 +93,15 @@ function isPortFree(port) {
   });
 }
 
+// Compiles the recorder with the scenario and runs nothing. A recording from an earlier run stays.
+function checkScenario(name, folder) {
+  mkdirSync(folder, { recursive: true });
+  const { stdout } = runUnity(['command', 'script', 'run', '--file', writeRecorder(name, folder), '--dry-run', 'true', '--project-path', projectRoot, '--no-banner']);
+  const hasPassed = /diagnostics: \[\]/.test(stdout);
+  say(hasPassed ? 'green' : 'red', hasPassed ? `OK    ${name} compiles.` : `FAIL  ${name} does not compile:\n${stdout}`);
+  return hasPassed ? 0 : 1;
+}
+
 const hasStopped = (child) => child.exitCode !== null || child.signalCode !== null;
 
 function writeServerConfig(folder, windupMilliseconds) {
@@ -104,7 +117,8 @@ function writeServerConfig(folder, windupMilliseconds) {
   return { path, config };
 }
 
-async function play(scenario, folder, options, processes) {
+async function play(name, folder, options, processes) {
+  const scenario = await loadScenario(name);
   const { path, config } = writeServerConfig(folder, options.windupMilliseconds);
   const { Port: port } = config.Network;
   if (!(await isPortFree(port))) {
@@ -126,7 +140,7 @@ async function play(scenario, folder, options, processes) {
   }
 
   const window = ['-screen-fullscreen', '0', '-screen-width', '480', '-screen-height', '300'];
-  const bot = ['-bot', '-botSeed', '5', '-botDodgeChance', '0', ...scenarios[scenario].bot, ...window];
+  const bot = ['-bot', '-botSeed', '5', '-botDodgeChance', '0', ...scenario.bot, ...window];
   processes.push(spawn(join(projectRoot, options.client), bot, { cwd: projectRoot, stdio: 'ignore' }));
 
   evaluate(
@@ -139,11 +153,11 @@ async function play(scenario, folder, options, processes) {
     'script',
     'run',
     '--file',
-    recorder,
+    writeRecorder(name, folder),
     '--entry',
     'PlayRecorderEntry.Start',
     '--args',
-    JSON.stringify([scenario]),
+    JSON.stringify([folder, settleSeconds, scenario.seconds]),
     '--project-path',
     projectRoot,
     '--no-banner',
@@ -154,7 +168,7 @@ async function play(scenario, folder, options, processes) {
   }
 
   const frames = join(folder, 'frames.csv');
-  for (let second = 0; second < scenarios[scenario].seconds && !existsSync(frames) && !hasStopped(server); second++) {
+  for (let second = 0; second < scenario.seconds + spareSeconds && !existsSync(frames) && !hasStopped(server); second++) {
     await sleep(1000);
   }
   if (hasStopped(server)) {
@@ -166,27 +180,42 @@ async function play(scenario, folder, options, processes) {
     return 1;
   }
 
-  report(scenario, folder, config);
+  const recording = readRecording(folder, config);
+  reportCommon(recording.frames, recording.events);
+  scenario.report(recording);
   say('', `      The recording is in ${folder}.`);
   return 0;
 }
 
 runWhenMain(import.meta.url, async (argv) => {
   const options = parseOptions(argv, {
-    scenario: { type: 'string', required: true },
+    scenario: { type: 'string', default: '' },
+    check: { type: 'flag' },
     windupMilliseconds: { type: 'int', min: 0, max: 5000, default: 0 },
     client: { type: 'string', default: 'Build/MacClientDevelopment/project-s.app/Contents/MacOS/project-s' },
   });
-  if (!Object.hasOwn(scenarios, options.scenario)) {
-    say('red', `FAIL  no scenario '${options.scenario}'. Pick one of ${Object.keys(scenarios).join(', ')}.`);
-    return 1;
-  }
-  if (!existsSync(join(projectRoot, options.client))) {
-    say('red', `FAIL  ${options.client} is missing: build a development client first (see the top of this script).`);
-    return 1;
+  if (!scenarioNames().includes(options.scenario)) {
+    header('playtest scenarios');
+    for (const name of scenarioNames()) {
+      say('', `      ${name.padEnd(8)} ${(await loadScenario(name)).about}`);
+    }
+    if (options.scenario) {
+      say('red', `FAIL  no scenario '${options.scenario}'.`);
+    }
+    return options.scenario ? 1 : 0;
   }
   if (!unityEditorOpen()) {
     say('red', 'FAIL  open the project in the Unity Editor first: it plays the scenario.');
+    return 1;
+  }
+
+  const folder = join(projectRoot, 'Logs/playtest', options.scenario);
+  if (options.check) {
+    return checkScenario(options.scenario, folder);
+  }
+
+  if (!existsSync(join(projectRoot, options.client))) {
+    say('red', `FAIL  ${options.client} is missing: build a development client first (see the top of this script).`);
     return 1;
   }
 
@@ -197,7 +226,6 @@ runWhenMain(import.meta.url, async (argv) => {
   }
 
   header(`playtest -- ${options.scenario}`);
-  const folder = join(projectRoot, 'Logs/playtest', options.scenario);
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
 
