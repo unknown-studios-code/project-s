@@ -79,7 +79,7 @@ namespace ProjectS.Tests.EditMode.Characters
                 Is.EqualTo((DodgeOutcome.Refused, 0f, yawBefore)),
                 "The tick of a request with a forged direction must neither move, turn nor dash the character."
             );
-            AssertLogged(nameof(MoveRejectionReason.InputAboveFullSpeed));
+            AssertLogged(Refused(nameof(MoveRequest), nameof(MoveRejectionReason.InputAboveFullSpeed)));
             Assert.That(
                 _fight.Dodge(_character, ServerTick),
                 Is.True,
@@ -123,7 +123,7 @@ namespace ProjectS.Tests.EditMode.Characters
                 Is.EqualTo(RunStepMeters).Within(Tolerance),
                 "A refused dodge must cost the character nothing but the dodge."
             );
-            AssertLogged(nameof(CombatActionCheck.OnCooldown));
+            AssertLogged(Refused("Dodge", nameof(CombatActionCheck.OnCooldown)));
         }
 
         [Test]
@@ -168,7 +168,7 @@ namespace ProjectS.Tests.EditMode.Characters
                 Is.EqualTo((phaseBefore, true)),
                 "A jump asked for off the ground must cost the character nothing but the jump."
             );
-            AssertLogged(nameof(MoveRejectionReason.JumpFromWrongPhase));
+            AssertLogged(Refused(nameof(MoveRequest), nameof(MoveRejectionReason.JumpFromWrongPhase), ServerTick + 1));
         }
 
         // Rules that tolerate only half a step stand in for a body that something pushed too far.
@@ -187,7 +187,7 @@ namespace ProjectS.Tests.EditMode.Characters
 
             // THEN
             Assert.That(GetDistanceMoved(), Is.Zero, "A tick that moved the character too far must be undone.");
-            AssertLogged(nameof(MoveRejectionReason.DisplacementAboveLimit));
+            AssertLogged(Refused(nameof(MoveRequest), nameof(MoveRejectionReason.DisplacementAboveLimit)));
         }
 
         [Test]
@@ -224,7 +224,7 @@ namespace ProjectS.Tests.EditMode.Characters
                 Is.EqualTo((DodgeOutcome.Refused, 0f)),
                 "A dead character must not dash."
             );
-            AssertLogged("Dead");
+            AssertLogged(Refused("Dodge", "Dead"));
         }
 
         [Test]
@@ -260,16 +260,22 @@ namespace ProjectS.Tests.EditMode.Characters
             return new Vector2(position.x, position.z).magnitude;
         }
 
-        private void AssertLogged(params string[] reasons)
+        // The metrics count refusals by the type of the request too, so it is as much part of the log as the reason.
+        private void AssertLogged(params string[] refusals)
         {
             IEnumerable<string> logged = _fight.RejectionLogger.Rejections.Select(rejection =>
-                $"{rejection.Character} {rejection.Reason}"
+                $"{rejection.Character} {rejection.RequestType} {rejection.Reason} at {rejection.Tick}"
             );
             Assert.That(
                 string.Join(", ", logged),
-                Is.EqualTo(string.Join(", ", reasons.Select(reason => $"{_character} {reason}"))),
-                "Each refusal must be in the server log once, by character ID and with its reason, and nothing else."
+                Is.EqualTo(string.Join(", ", refusals)),
+                "Each refusal must be in the server log once, by character ID, request, reason and tick, and nothing else."
             );
+        }
+
+        private static string Refused(string requestType, string reason, uint tick = ServerTick)
+        {
+            return $"{_character} {requestType} {reason} at {tick}";
         }
     }
 }

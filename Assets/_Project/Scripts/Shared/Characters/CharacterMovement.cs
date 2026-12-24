@@ -20,7 +20,7 @@ namespace ProjectS.Shared.Characters
     /// <see cref="PlayerCharacter"/> gives it its rules on every side before it spawns, and its server binding on the
     /// server. Its owner sends input once <see cref="SetInputProvider"/> has given it a source; until then the owner sends
     /// a request that holds still. A dead character holds still: its owner sends no input and the server ignores what arrives
-    /// without logging it, except a dodge, which the dodge validator refuses and logs. One that dies in the air still
+    /// without logging it, except a dodge, which it refuses and logs. One that dies in the air still
     /// falls to the ground.
     /// </remarks>
     public class CharacterMovement : NetworkBehaviour

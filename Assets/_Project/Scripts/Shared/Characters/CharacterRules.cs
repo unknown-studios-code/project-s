@@ -10,8 +10,8 @@ namespace ProjectS.Shared.Characters
     /// so both sides run the character by the same rules from its first tick.
     /// </summary>
     /// <remarks>
-    /// It holds only what a client predicts and shows. An attack's damage, reach and maximum targets and a character's
-    /// health are not in it, because a client must not learn them.
+    /// It holds only what a client predicts and shows. An attack's damage, reach and maximum targets are not in it, because a
+    /// client must not learn them. Health reaches the clients on its own, through <see cref="Combat.CharacterHealth"/>.
     /// </remarks>
     public readonly struct CharacterRules
     {

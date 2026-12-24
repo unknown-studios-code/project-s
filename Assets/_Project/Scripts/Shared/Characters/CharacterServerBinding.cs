@@ -3,8 +3,8 @@ using ProjectS.Shared.Combat;
 namespace ProjectS.Shared.Characters
 {
     /// <summary>
-    /// What a character gets on the server and no client knows of: who decides its requests, the same for everyone in the
-    /// arena, and how much health it has.
+    /// What only the server gives a character: who decides its requests, the same for everyone in the arena, and the health
+    /// it starts with.
     /// </summary>
     public readonly struct CharacterServerBinding
     {
