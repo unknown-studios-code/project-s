@@ -20,7 +20,8 @@
     "ProjectS.Client.UI.Debug",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
-    "FishNet.Runtime"
+    "FishNet.Runtime",
+    "Unity.Cinemachine"
   ],
   "versionDefines": [],
   "allowUnsafeCode": false,

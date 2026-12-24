@@ -1,8 +1,10 @@
 // Plays a combat scenario by itself at the server's simulated latency, measures what a player would see, and prints it.
 //
-//   npm run playtest -- --scenario move     run, stop, strafe, turn and dodge: input delay and smoothness
-//   npm run playtest -- --scenario chase    chase a moving bot and swing at it: do hits on screen count?
-//   npm run playtest -- --scenario dodge    dodge a bot's swings after set reaction times: how late is too late?
+//   npm run playtest -- --scenario move     run, stop, strafe, turn and dodge: input delay, smoothness and foot slip
+//   npm run playtest -- --scenario chase    chase a moving bot and swing at it: do hits on screen count, does the blade
+//                                           strike when they do, and are they felt (pause, camera shake, sound)?
+//   npm run playtest -- --scenario dodge    dodge a bot's swings after set reaction times: how late is too late, and is a
+//                                           hit felt while a dodged one is not?
 //   npm run playtest -- --scenario shots    one swing, as a series of screenshots
 //   npm run playtest -- --scenario dodge --windup-milliseconds 500
 //
@@ -26,7 +28,7 @@ const roles = 'Unity.Multiplayer.Editor.EditorMultiplayerRolesManager.ActiveMult
 const flags = 'Unity.Multiplayer.MultiplayerRoleFlags';
 const wanderingBot = ['-botEngageMeters', '0.1', '-botWanderMeters', '12'];
 const scenarios = {
-  move: { seconds: 40, bot: wanderingBot },
+  move: { seconds: 47, bot: wanderingBot },
   chase: { seconds: 75, bot: wanderingBot },
   dodge: { seconds: 100, bot: [] },
   shots: { seconds: 30, bot: [] },

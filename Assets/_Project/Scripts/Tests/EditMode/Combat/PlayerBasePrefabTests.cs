@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FishNet.Component.ColliderRollback;
 using NUnit.Framework;
+using ProjectS.Server.Configuration;
 using UnityEditor;
 using UnityEngine;
 
@@ -54,6 +55,68 @@ namespace ProjectS.Tests.EditMode.Combat
                 Is.EquivalentTo(hitCapsules),
                 "Hits are checked against the trigger capsules where the attacker saw them, so those must roll back."
             );
+        }
+
+        [Test]
+        public void Colliders_InTheWholeCharacter_AreTheControllerAndTheHitCapsule()
+        {
+            // GIVEN
+
+            // WHEN
+            IEnumerable<string> owners = _prefab
+                .GetComponentsInChildren<Collider>(true)
+                .Select(collider => collider.gameObject.name);
+
+            // THEN
+            Assert.That(
+                owners,
+                Is.EquivalentTo(new[] { _prefab.name, "HitCapsule" }),
+                "Hits are found by the trigger colliders under a character, and its controller must not bump into its "
+                    + "own sword: take the collider off the model."
+            );
+        }
+
+        [Test]
+        public void Sword_InTheCharacter_IsInItsRightHand()
+        {
+            // GIVEN
+            IEnumerable<Transform> parts = _prefab.GetComponentsInChildren<Transform>(true);
+
+            // WHEN
+            Transform sword = parts.Single(part => part.name == "Sword");
+
+            // THEN
+            Assert.That(sword.parent.name, Is.EqualTo("Hand_R"), "The attack animation swings the right hand.");
+        }
+
+        [Test]
+        public void Slash_Footprint_IsTheHitboxOfTheServer()
+        {
+            // GIVEN
+            ServerConfigFile.TryLoad(ServerConfigFile.DefaultPath, out ServerConfig config, new List<string>());
+            BasicAttackConfig attack = config.Combat.BasicAttack;
+
+            // WHEN
+            Transform slash = _prefab.transform.Find("Swing/Slash");
+            Bounds bounds = slash.GetComponent<MeshFilter>().sharedMesh.bounds;
+
+            // THEN
+            Assert.That(
+                new[] { bounds.min.z, bounds.max.z, bounds.center.x, bounds.center.y },
+                Is.EqualTo(
+                        new[]
+                        {
+                            attack.ReachMeters - attack.RadiusMeters,
+                            attack.ReachMeters + attack.RadiusMeters,
+                            0f,
+                            attack.HeightMeters / 2f,
+                        }
+                    )
+                    .Within(0.01f),
+                "The slash must reach as far as the hit does. Run npm run content:player-animations, which sizes it from "
+                    + "the server config."
+            );
+            Assert.That(slash.localPosition, Is.EqualTo(Vector3.zero), "The slash mesh is already in its place.");
         }
 
         private GameObject[] GetColliderParents()
