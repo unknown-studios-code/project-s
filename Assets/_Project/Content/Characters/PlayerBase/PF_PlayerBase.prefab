@@ -232,6 +232,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectS.Client::ProjectS.Client.Combat.SwingView
   _actions: {fileID: 5757146578245503177}
   _pivot: {fileID: 665878901486303961}
+  _graphic: {fileID: 6072164946744446750}
   _slashRenderer: {fileID: 3161476854667135135}
   _hitCapsule: {fileID: 7674597543423148181}
 --- !u!114 &3962361802182833319
@@ -306,6 +307,7 @@ MonoBehaviour:
   _animator: {fileID: 2897136442206968728}
   _actions: {fileID: 5757146578245503177}
   _combat: {fileID: 7027191039273105163}
+  _movement: {fileID: 6032282126025633111}
   _health: {fileID: 5217716173205263358}
   _hitHoldSeconds:
     ForTenDamage: 0.08

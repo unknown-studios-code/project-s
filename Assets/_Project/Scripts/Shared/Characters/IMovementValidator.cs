@@ -16,6 +16,11 @@ namespace ProjectS.Shared.Characters
         /// <returns>Allowed, or why the tick must run with no input instead.</returns>
         public MoveCheck ValidateInput(MovementTick tick, MoveRequest request);
 
+        /// <summary>Validates the jump a tick asks for before the tick runs it.</summary>
+        /// <param name="tick">The character, the tick, its replicate state and the phase the jump would start from.</param>
+        /// <returns>Allowed on the ground, or why the tick must run without the jump.</returns>
+        public MoveCheck ValidateJump(MovementTick tick);
+
         /// <summary>Validates how far a tick moved the character, after the tick ran.</summary>
         /// <param name="tick">The character, tick and replicate state of the movement.</param>
         /// <param name="displacement">The world-space change of position over the tick, in meters.</param>

@@ -21,7 +21,8 @@
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "FishNet.Runtime",
-    "Unity.Cinemachine"
+    "Unity.Cinemachine",
+    "Unity.InputSystem"
   ],
   "versionDefines": [],
   "allowUnsafeCode": false,

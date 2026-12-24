@@ -33,7 +33,7 @@ namespace ProjectS.Tests.EditMode.Characters
         public void SetUp()
         {
             _rejectionLogger = new FakeRejectionLogger();
-            var rules = new MovementRules(new MovementSettings(SpeedMetersPerSecond, ToleranceRatio));
+            var rules = new MovementRules(new MovementSettings(SpeedMetersPerSecond, ToleranceRatio, default));
             _validator = new MovementValidator(rules, TickDeltaSeconds, _dodgeRules, _rejectionLogger);
         }
 
@@ -154,6 +154,61 @@ namespace ProjectS.Tests.EditMode.Characters
         }
 
         [Test]
+        public void ValidateJump_FromTheGround_IsAllowed()
+        {
+            // GIVEN
+
+            // WHEN
+            MoveCheck check = _validator.ValidateJump(Tick(ReceivedInput));
+
+            // THEN
+            Assert.That(check.IsAllowed, Is.True, "A character on the ground may jump.");
+            Assert.That(_rejectionLogger.Rejections, Is.Empty, "An allowed jump must leave no rejection in the log.");
+        }
+
+        [TestCase(MovementPhase.Airborne)]
+        [TestCase(MovementPhase.Dashing)]
+        public void ValidateJump_ForgedOffTheGround_IsRejectedAndLoggedOnce(MovementPhase phase)
+        {
+            // GIVEN
+            var tick = new MovementTick(_character, ServerTick, ReceivedInput, phase);
+
+            // WHEN
+            MoveCheck check = _validator.ValidateJump(tick);
+
+            // THEN
+            Assert.That(check.IsAllowed, Is.False, "A client that asks to jump in the air must not fly.");
+            Assert.That(
+                _rejectionLogger.Rejections,
+                Is.EqualTo(
+                    new[]
+                    {
+                        new RequestRejection(
+                            _character,
+                            nameof(MoveRequest),
+                            nameof(MoveRejectionReason.JumpFromWrongPhase),
+                            ServerTick
+                        ),
+                    }
+                ),
+                "The refused jump must be logged once, by character ID, with its tick and reason."
+            );
+        }
+
+        [Test]
+        public void ValidateJump_ReplayedTick_IsNotLoggedAgain()
+        {
+            // GIVEN
+            var tick = new MovementTick(_character, ServerTick, Replay, MovementPhase.Airborne);
+
+            // WHEN
+            _validator.ValidateJump(tick);
+
+            // THEN
+            Assert.That(_rejectionLogger.Rejections, Is.Empty, "A replayed tick was judged when it first ran.");
+        }
+
+        [Test]
         public void ValidateDashDisplacement_OneDashStep_IsAllowed()
         {
             // GIVEN
@@ -185,7 +240,7 @@ namespace ProjectS.Tests.EditMode.Characters
 
         private static MovementTick Tick(ReplicateState state)
         {
-            return new MovementTick(_character, ServerTick, state);
+            return new MovementTick(_character, ServerTick, state, MovementPhase.Grounded);
         }
     }
 }

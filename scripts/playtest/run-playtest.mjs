@@ -5,6 +5,8 @@
 //                                           strike when they do, and are they felt (pause, camera shake, sound)?
 //   npm run playtest -- --scenario dodge    dodge a bot's swings after set reaction times: how late is too late, and is a
 //                                           hit felt while a dodged one is not?
+//   npm run playtest -- --scenario jump     jump on the spot, out of a run and into swings, dodge in the air, and cheat: how
+//                                           high and how long, do air swings count, and does the server refuse the rest?
 //   npm run playtest -- --scenario shots    one swing, as a series of screenshots
 //   npm run playtest -- --scenario dodge --windup-milliseconds 500
 //
@@ -31,6 +33,7 @@ const scenarios = {
   move: { seconds: 47, bot: wanderingBot },
   chase: { seconds: 75, bot: wanderingBot },
   dodge: { seconds: 100, bot: [] },
+  jump: { seconds: 78, bot: [...wanderingBot, '-botJumpChance', '0.2'] },
   shots: { seconds: 30, bot: [] },
 };
 

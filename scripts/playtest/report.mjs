@@ -5,14 +5,18 @@ import { say } from '../unity/_lib.mjs';
 
 const ticksPerSecond = 30;
 // The recorder plays nothing before this: SettleSeconds in play-recorder.cs.
-const settleSeconds = 1.5;
+const settleSeconds = 3;
 const bodyRadiusMeters = 0.35;
+const bodyHeightMeters = 1.8;
 // The health drop of a swing seen on this client shows from the hit to about half a second after it.
 const damageWindowSeconds = 0.6;
 // A foot stands on the ground while the bone at its ball is this close to it.
 const plantedHeightMeters = 0.02;
 // How long the character has run one way before a step counts as a step of that run.
 const settledSeconds = 0.2;
+// The CharacterController rests its skin above the floor, and a body this far over that is off the ground.
+const restingHeightMeters = 0.08;
+const offGroundMeters = 0.03;
 const directions = ['forward', 'right', 'backward', 'left'];
 // What a player feels of a hit, as each frame of the recording shows it: the pose of either body stands still, the camera
 // is away from its orbit, or the body that was hit makes a sound.
@@ -217,24 +221,31 @@ function reportSilentMisses(frames, misses, kinds) {
   say(felt.length > 0 ? 'red' : '', `      misses         ${felt.length} of ${misses.length} swings without a hit paused, shook or sounded like one`);
 }
 
-function reportChase(frames, events, config) {
+// The server's hitbox and a body are both upright capsules. This is how far apart in height their axes are, none when one
+// reaches past the end of the other: a slash at the top of a jump passes over a head that stands close.
+function heightBetween(frame, attack) {
+  const axis = (feet, height, radius) => [feet + radius, feet + Math.max(radius, height - radius)];
+  const [low, high] = axis(frame.grY, attack.HeightMeters, attack.RadiusMeters);
+  const [otherLow, otherHigh] = axis(frame.oGrY, bodyHeightMeters, bodyRadiusMeters);
+  return Math.max(0, otherLow - high, low - otherHigh);
+}
+
+// Compares the swings that touched the opponent on screen when their hitbox opened with those that did damage.
+function reportHits(frames, events, config, isCounted) {
   const attack = config.Combat.BasicAttack;
-  const windup = Math.ceil((attack.WindupMilliseconds * ticksPerSecond) / 1000) / ticksPerSecond;
+  const windup = windupSeconds(config);
   let touched = 0;
   let landed = 0;
   let unseen = 0;
-
-  // Left out: a swing the recording ends before the answer to, and one that started at a body whose owner respawned
-  // before the hit, which the server ignores on purpose.
-  const end = frames[frames.length - 1].t;
-  const isJudged = ({ t }) =>
-    t + windup + damageWindowSeconds < end && !events.some((event) => event.name === 'other.health.100' && event.t > t && event.t < t + windup + damageWindowSeconds);
-
-  for (const swing of events.filter((event) => event.name === 'me.attack' && isJudged(event))) {
+  for (const swing of events.filter((event) => event.name === 'me.attack' && isJudged(frames, events, config, event))) {
     const aim = (frameAt(frames, swing.t).rootYaw * Math.PI) / 180;
     const open = frameAt(frames, swing.t + windup);
+    if (!isCounted(open)) {
+      continue;
+    }
     const center = { x: open.rootX + attack.ReachMeters * Math.sin(aim), z: open.rootZ + attack.ReachMeters * Math.cos(aim) };
-    const isTouching = Math.hypot(open.oGrX - center.x, open.oGrZ - center.z) <= attack.RadiusMeters + bodyRadiusMeters;
+    const sideways = Math.hypot(open.oGrX - center.x, open.oGrZ - center.z);
+    const isTouching = Math.hypot(sideways, heightBetween(open, attack)) <= attack.RadiusMeters + bodyRadiusMeters;
     const hasLanded = events.some(({ t, name }) => name.startsWith('other.health') && t > swing.t + windup && t < swing.t + windup + damageWindowSeconds);
     if (open.ohp > 0 && isTouching) {
       touched++;
@@ -246,6 +257,21 @@ function reportChase(frames, events, config) {
 
   say('', `      hits           ${landed} of ${touched} swings that touched the opponent on screen did damage`);
   say('', `      ghost hits     ${unseen} swings did damage without touching it on screen`);
+}
+
+const windupSeconds = (config) => Math.ceil((config.Combat.BasicAttack.WindupMilliseconds * ticksPerSecond) / 1000) / ticksPerSecond;
+
+// Left out: a swing the recording ends before the answer to, and one that started at a body whose owner respawned before
+// the hit, which the server ignores on purpose.
+function isJudged(frames, events, config, { t }) {
+  const answer = t + windupSeconds(config) + damageWindowSeconds;
+  return answer < frames[frames.length - 1].t && !events.some((event) => event.name === 'other.health.100' && event.t > t && event.t < answer);
+}
+
+function reportChase(frames, events, config) {
+  const attack = config.Combat.BasicAttack;
+  const windup = windupSeconds(config);
+  reportHits(frames, events, config, () => true);
   reportStrikes(
     frames,
     events.filter((event) => event.name === 'me.attack'),
@@ -255,7 +281,7 @@ function reportChase(frames, events, config) {
   const drops = [...healthDrops(events, 'other', config), ...healthDrops(events, 'me', config)];
   // The opponent's own swing makes it sound too, so a miss while it swings tells nothing.
   const misses = events
-    .filter((event) => event.name === 'me.attack' && isJudged(event))
+    .filter((event) => event.name === 'me.attack' && isJudged(frames, events, config, event))
     .map(({ t }) => ({ from: t + windup, to: t + windup + damageWindowSeconds }))
     .filter(({ from, to }) => !drops.some(({ t }) => t > from - feedbackWindowSeconds && t < to))
     .filter(({ from, to }) => !events.some(({ t, name }) => name === 'other.attack' && t > from - 1 && t < to));
@@ -288,6 +314,82 @@ function reportDodge(frames, events, config) {
   reportSilentMisses(frames, avoided, feedback.dodge);
 }
 
+// Every time a body on screen left the ground: when, for how long and how high. A flight the recording cuts is left out.
+function findFlights(frames, height) {
+  const flights = [];
+  let start = null;
+  frames.forEach((frame, index) => {
+    const isUp = frame[height] - restingHeightMeters > offGroundMeters;
+    if (isUp && start === null && index > 0) {
+      start = index;
+    } else if (!isUp && start !== null) {
+      const shown = frames.slice(start, index);
+      flights.push({ t: shown[0].t, seconds: frame.t - shown[0].t, meters: Math.max(...shown.map((each) => each[height])) - restingHeightMeters, shown });
+      start = null;
+    }
+  });
+  return flights;
+}
+
+// How often the legs agree with the body: they show the jump while it is well off the ground, and not while it has stood
+// on it for a while.
+function reportLegs(who, frames, flights, height, legs) {
+  const isDead = (frame) => (height === 'grY' ? frame.hp : frame.ohp) <= 0;
+  const inAir = flights.flatMap(({ shown }) => shown.filter((frame) => frame[height] - restingHeightMeters > 0.2 && !isDead(frame)));
+  const isLow = (frame) => frame[height] - restingHeightMeters <= offGroundMeters;
+  const onGround = frames.filter((frame) => isLow(frame) && !flights.some(({ t, seconds }) => frame.t > t - 0.1 && frame.t < t + seconds + 0.1));
+  const share = (part, whole) => `${((100 * part.length) / Math.max(1, whole.length)).toFixed(1)}%`;
+  const right = inAir.filter((frame) => frame[legs] === 1);
+  const wrong = onGround.filter((frame) => frame[legs] === 1);
+  say('', `      ${who.padEnd(14)} show the jump in ${share(right, inAir)} of the frames in the air and in ${share(wrong, onGround)} of those on the ground`);
+}
+
+function reportJump(frames, events, config, folder) {
+  const { HeightMeters: height, AirTimeMilliseconds: airTime } = config.Movement.Jump;
+  const forged = events.find(({ name }) => name === 'forge.start').t;
+  const honest = frames.filter((frame) => frame.t < forged);
+  const mine = findFlights(honest, 'grY');
+  const others = findFlights(honest, 'oGrY');
+  const seconds = (values) => `${milliseconds(percentile(values, 0.5))} (${milliseconds(Math.min(...values))} to ${milliseconds(Math.max(...values))})`;
+  const meters = (values) => `${percentile(values, 0.5).toFixed(2)} m (${Math.min(...values).toFixed(2)} to ${Math.max(...values).toFixed(2)})`;
+  say('', `      config         ${height} m high, ${airTime} ms in the air`);
+  for (const kind of ['standing', 'running']) {
+    const presses = events.filter(({ name }) => name === `press.jump.${kind}`);
+    const answers = presses.map(({ t }) => ({ t, flight: mine.find((flight) => flight.t > t && flight.t < t + 0.3) })).filter(({ flight }) => flight);
+    say(answers.length < presses.length ? 'red' : '', `      ${kind.padEnd(14)} ${answers.length} of ${presses.length} presses jumped`);
+    if (answers.length > 0) {
+      say('', `        off the ground after ${seconds(answers.map(({ t, flight }) => flight.t - t))}`);
+      say('', `        up ${meters(answers.map(({ flight }) => flight.meters))}, for ${seconds(answers.map(({ flight }) => flight.seconds))}`);
+    }
+  }
+  if (others.length > 0) {
+    say('', `      opponent       ${others.length} jumps, up ${meters(others.map((flight) => flight.meters))}, for ${seconds(others.map((flight) => flight.seconds))}`);
+  }
+  reportLegs('my legs', honest, mine, 'grY', 'jump');
+  reportLegs('its legs', honest, others, 'oGrY', 'oJump');
+
+  for (const [place, expected] of [
+    ['air', 0],
+    ['ground', 1],
+  ]) {
+    const presses = events.filter(({ name }) => name === `press.dodge.${place}`);
+    const started = presses.filter(({ t }) => events.some((event) => event.name === 'me.dodge' && event.t >= t && event.t < t + 0.2));
+    const isRight = started.length === expected * presses.length;
+    say(isRight ? '' : 'red', `      dodge          ${started.length} of ${presses.length} presses ${place === 'air' ? 'in the air' : 'on the ground'} dodged`);
+  }
+
+  say('', '      swings that opened in the air:');
+  reportHits(honest, events, config, (open) => open.grY - restingHeightMeters > 0.3);
+
+  // The control: a client that asks for a jump on every tick gets one jump per landing and the rest refused.
+  const cheating = frames.filter((frame) => frame.t >= forged);
+  const lines = readFileSync(join(folder, 'server.log'), 'utf8').split('\n').filter((line) => line.includes('Rejected '));
+  const before = Number(events.find(({ name }) => name.startsWith('server.rejections.')).name.slice('server.rejections.'.length));
+  const refused = lines.slice(before).filter((line) => line.includes('JumpFromWrongPhase')).length;
+  say(before > 0 ? 'red' : '', `      rejections     ${before} in honest play`);
+  say(refused === 0 ? 'red' : '', `      cheating       ${refused} forged jumps refused, never over ${(Math.max(...cheating.map((frame) => frame.grY)) - restingHeightMeters).toFixed(2)} m`);
+}
+
 export function report(scenario, folder, config) {
   const frames = readFrames(folder).filter((frame) => frame.t > settleSeconds);
   const events = readEvents(folder);
@@ -298,5 +400,7 @@ export function report(scenario, folder, config) {
     reportChase(frames, events, config);
   } else if (scenario === 'dodge') {
     reportDodge(frames, events, config);
+  } else if (scenario === 'jump') {
+    reportJump(frames, events, config, folder);
   }
 }

@@ -1,3 +1,4 @@
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 
 namespace ProjectS.Client.Combat
@@ -35,11 +36,11 @@ namespace ProjectS.Client.Combat
             return true;
         }
 
-        /// <returns>True when the dodge started; false when the server would refuse it (during Active, on cooldown).</returns>
-        public bool TryStartDodge(uint tick)
+        /// <returns>True when the dodge started; false when the server would refuse it (in the air, during Active, on cooldown).</returns>
+        public bool TryStartDodge(uint tick, MovementPhase phase)
         {
             CombatTimeline advanced = AdvanceTo(tick);
-            if (_dodgeRules.CheckDodge(advanced, tick) != DodgeCheck.Allowed)
+            if (_dodgeRules.CheckDodge(advanced, tick, phase) != DodgeCheck.Allowed)
             {
                 return false;
             }

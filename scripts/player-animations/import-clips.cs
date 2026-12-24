@@ -33,6 +33,7 @@ public static class PlayerAnimationsImport
         "RunForward", "RunForwardRight", "RunRight", "RunBackwardRight", "RunBackward", "RunBackwardLeft", "RunLeft", "RunForwardLeft",
     };
     private static readonly string[] Dodges = { "DodgeForward", "DodgeRight", "DodgeBackward", "DodgeLeft" };
+    private static readonly string[] Jumps = { "JumpForward", "JumpRight", "JumpBackward", "JumpLeft" };
 
     // The slash that keeps the chest to the front over the pelvis of each run above.
     private static readonly string[] RunningAttacks =
@@ -132,7 +133,7 @@ public static class PlayerAnimationsImport
             if (part != controller) UnityEngine.Object.DestroyImmediate(part, true);
         }
 
-        foreach (string parameter in new[] { "VelocityRight", "VelocityForward", "SwingTime", "DodgeTime" })
+        foreach (string parameter in new[] { "VelocityRight", "VelocityForward", "SwingTime", "DodgeTime", "JumpTime" })
         {
             controller.AddParameter(parameter, AnimatorControllerParameterType.Float);
         }
@@ -142,6 +143,9 @@ public static class PlayerAnimationsImport
         AnimatorState dodge = AddState(body, "Dodge", BuildDirections(controller, "Dodge", clips, Dodges, null));
         dodge.timeParameterActive = true;
         dodge.timeParameter = "DodgeTime";
+        AnimatorState jump = AddState(body, "Jump", BuildDirections(controller, "Jump", clips, Jumps, clips["JumpInPlace"]));
+        jump.timeParameterActive = true;
+        jump.timeParameter = "JumpTime";
         AddState(body, "Death", clips["Death"]);
         body.defaultState = locomotion;
 

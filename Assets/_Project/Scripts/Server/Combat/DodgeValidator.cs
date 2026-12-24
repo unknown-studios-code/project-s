@@ -8,9 +8,9 @@ using Unity.Profiling;
 namespace ProjectS.Server.Combat
 {
     /// <summary>
-    /// The server's decision on every dodge an owner asks for in its movement. It checks death, the combat state (a
-    /// dodge cancels Windup and Recovery but not Active) and the cooldown against the server's own timeline, before
-    /// anything changes; then it records the Dodge, which makes the character invulnerable, and drops the hit of an
+    /// The server's decision on every dodge an owner asks for in its movement. It checks death, the ground under the
+    /// character, the combat state (a dodge cancels Windup and Recovery but not Active) and the cooldown against the
+    /// server's own state, before anything changes; then it records the Dodge, which makes the character invulnerable, and drops the hit of an
     /// attack whose Windup the dodge cancelled. Each refusal is logged once with the character's ID, the tick and the
     /// reason, and changes nothing.
     /// </summary>
@@ -63,7 +63,7 @@ namespace ProjectS.Server.Combat
                     return false;
                 }
 
-                DodgeCheck check = _dodgeRules.CheckDodge(current, tick.Tick);
+                DodgeCheck check = _dodgeRules.CheckDodge(current, tick.Tick, tick.Phase);
                 if (check != DodgeCheck.Allowed)
                 {
                     LogRejection(tick, check.ToString());

@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using ProjectS.Client.Combat;
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 
 namespace ProjectS.Tests.EditMode.Combat
@@ -46,14 +47,14 @@ namespace ProjectS.Tests.EditMode.Combat
         {
             // GIVEN
             _timeline.TryStartAttack(AttackTick);
-            _timeline.TryStartDodge(DodgeTick);
+            _timeline.TryStartDodge(DodgeTick, MovementPhase.Grounded);
 
             // WHEN
             _timeline.UndoAttack();
 
             // THEN
             Assert.That(
-                _timeline.TryStartDodge(pressTick),
+                _timeline.TryStartDodge(pressTick, MovementPhase.Grounded),
                 Is.EqualTo(expected),
                 "A refused attack must give back only the attack: the next press cannot dodge before the server allows it."
             );
@@ -68,7 +69,7 @@ namespace ProjectS.Tests.EditMode.Combat
         {
             // GIVEN
             _timeline.TryStartAttack(AttackTick);
-            _timeline.TryStartDodge(DodgeTick);
+            _timeline.TryStartDodge(DodgeTick, MovementPhase.Grounded);
 
             // WHEN
             _timeline.UndoAttack();
@@ -85,7 +86,7 @@ namespace ProjectS.Tests.EditMode.Combat
         public void UndoAttack_DodgeBeforeItWasRefusedToo_LetsTheNextPressDodgeAtOnce()
         {
             // GIVEN
-            _timeline.TryStartDodge(DodgeTick);
+            _timeline.TryStartDodge(DodgeTick, MovementPhase.Grounded);
             _timeline.TryStartAttack(AttackAfterDodgeTick);
             _timeline.UndoDodge(DodgeTick);
 
@@ -94,7 +95,7 @@ namespace ProjectS.Tests.EditMode.Combat
 
             // THEN
             Assert.That(
-                _timeline.TryStartDodge(AttackAfterDodgeTick + 1),
+                _timeline.TryStartDodge(AttackAfterDodgeTick + 1, MovementPhase.Grounded),
                 Is.True,
                 "Giving back a refused attack must not bring back the refused dodge before it, nor its cooldown."
             );
@@ -105,14 +106,14 @@ namespace ProjectS.Tests.EditMode.Combat
         {
             // GIVEN
             _timeline.TryStartAttack(AttackTick);
-            _timeline.TryStartDodge(DodgeTick);
+            _timeline.TryStartDodge(DodgeTick, MovementPhase.Grounded);
 
             // WHEN
             _timeline.UndoDodge(DodgeTick);
 
             // THEN
             Assert.That(
-                _timeline.TryStartDodge(DodgeTick + 1),
+                _timeline.TryStartDodge(DodgeTick + 1, MovementPhase.Grounded),
                 Is.True,
                 "A dodge the server refused never started its cooldown, so the client must not hold back the next one."
             );
@@ -123,7 +124,7 @@ namespace ProjectS.Tests.EditMode.Combat
         public void UndoDodge_AttackStartedSinceTheRefusedDodge_KeepsTheAttackCooldown(uint pressTick, bool expected)
         {
             // GIVEN
-            _timeline.TryStartDodge(DodgeTick);
+            _timeline.TryStartDodge(DodgeTick, MovementPhase.Grounded);
             _timeline.TryStartAttack(AttackAfterDodgeTick);
 
             // WHEN
@@ -142,7 +143,7 @@ namespace ProjectS.Tests.EditMode.Combat
         {
             // GIVEN
             _timeline.TryStartAttack(AttackTick);
-            _timeline.TryStartDodge(DodgeTick);
+            _timeline.TryStartDodge(DodgeTick, MovementPhase.Grounded);
             _timeline.UndoAttack();
 
             // WHEN
@@ -160,14 +161,14 @@ namespace ProjectS.Tests.EditMode.Combat
         public void UndoDodge_RefusalOfAnotherDodge_ChangesNothing()
         {
             // GIVEN
-            _timeline.TryStartDodge(DodgeTick);
+            _timeline.TryStartDodge(DodgeTick, MovementPhase.Grounded);
 
             // WHEN
             _timeline.UndoDodge(DodgeTick - CooldownTicks);
 
             // THEN
             Assert.That(
-                _timeline.TryStartDodge(DodgeTick + CooldownTicks - 1),
+                _timeline.TryStartDodge(DodgeTick + CooldownTicks - 1, MovementPhase.Grounded),
                 Is.False,
                 "A refusal names the tick of its dodge; one for another dodge must not cancel the last one."
             );

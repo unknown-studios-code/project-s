@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ProjectS.Server.Configuration
 {
-    /// <summary>The Movement section: how fast characters run and how far one tick may move them.</summary>
+    /// <summary>The Movement section: how characters run and jump, and how far one tick may move them.</summary>
     [Serializable]
     internal struct MovementConfig
     {
@@ -17,10 +17,18 @@ namespace ProjectS.Server.Configuration
         )]
         public float DisplacementToleranceRatio;
 
+        [Tooltip("The jump every character has.")]
+        public JumpConfig Jump;
+
         /// <summary>Converts the section into the settings the movement rules take.</summary>
-        public readonly MovementSettings ToSettings()
+        /// <param name="ticksPerSecond">The network tick rate (TimeManager.TickRate).</param>
+        public readonly MovementSettings ToSettings(int ticksPerSecond)
         {
-            return new MovementSettings(SpeedMetersPerSecond, DisplacementToleranceRatio);
+            return new MovementSettings(
+                SpeedMetersPerSecond,
+                DisplacementToleranceRatio,
+                Jump.ToDefinition(ticksPerSecond)
+            );
         }
     }
 }

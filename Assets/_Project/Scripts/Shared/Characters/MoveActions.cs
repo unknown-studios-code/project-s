@@ -13,5 +13,10 @@ namespace ProjectS.Shared.Characters
         /// The owner pressed Dodge for this tick. It marks one press, never a held key; the server checks each one.
         /// </summary>
         Dodge = 1 << 0,
+
+        /// <summary>
+        /// The owner pressed Jump for this tick. It marks one press, never a held key; the server checks each one.
+        /// </summary>
+        Jump = 1 << 1,
     }
 }

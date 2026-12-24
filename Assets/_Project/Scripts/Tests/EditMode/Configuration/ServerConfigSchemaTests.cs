@@ -16,7 +16,8 @@ namespace ProjectS.Tests.EditMode.Configuration
             + "\"LatencySimulation\":{{\"IsEnabled\":true,\"RoundTripMilliseconds\":{1}}}}}";
 
         private const string MovementSection =
-            "\"Movement\":{{\"SpeedMetersPerSecond\":{2},\"DisplacementToleranceRatio\":{3}}}";
+            "\"Movement\":{{\"SpeedMetersPerSecond\":{2},\"DisplacementToleranceRatio\":{3},"
+            + "\"Jump\":{{\"HeightMeters\":1.2,\"AirTimeMilliseconds\":700}}}}";
 
         private const string CombatSection =
             "\"Combat\":{{\"BasicAttack\":{{\"WindupMilliseconds\":250,\"ActiveMilliseconds\":100,"
@@ -145,6 +146,22 @@ namespace ProjectS.Tests.EditMode.Configuration
 
             // THEN
             Assert.That(isValid, Is.False, $"{key} out of range must reject the config.");
+            Assert.That(errors, Has.Some.StartsWith(key + " "), $"The error must name {key}.");
+        }
+
+        [TestCase("\"HeightMeters\":1.2", "\"HeightMeters\":0", "Movement.Jump.HeightMeters")]
+        [TestCase("\"AirTimeMilliseconds\":700", "\"AirTimeMilliseconds\":0", "Movement.Jump.AirTimeMilliseconds")]
+        public void TryParse_JumpValueNotPositive_IsRejectedNamingTheKey(string value, string replacement, string key)
+        {
+            // GIVEN
+            string text = ConfigText().Replace(value, replacement);
+            var errors = new List<string>();
+
+            // WHEN
+            bool isValid = ServerConfigParser.TryParse(text, out _, errors);
+
+            // THEN
+            Assert.That(isValid, Is.False, $"{key} of zero must reject the config.");
             Assert.That(errors, Has.Some.StartsWith(key + " "), $"The error must name {key}.");
         }
 

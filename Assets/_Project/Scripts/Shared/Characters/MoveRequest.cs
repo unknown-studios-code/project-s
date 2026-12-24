@@ -5,8 +5,8 @@ namespace ProjectS.Shared.Characters
 {
     /// <summary>
     /// The movement a character's owner asks for in one tick: a direction on the ground plane, the yaw to face and
-    /// whether to dodge, quantized by <see cref="MoveInputQuantization"/>. It carries intent only, never a position;
-    /// the server moves the character with its own speed and decides whether the dodge starts.
+    /// whether to dodge or jump, quantized by <see cref="MoveInputQuantization"/>. It carries intent only, never a
+    /// position; the server moves the character with its own speed and decides whether the dodge or the jump starts.
     /// </summary>
     public struct MoveRequest : IReplicateData
     {
@@ -30,7 +30,7 @@ namespace ProjectS.Shared.Characters
 
         private uint _tick;
 
-        /// <summary>Initializes a new instance of the <see cref="MoveRequest"/> struct, with no dodge.</summary>
+        /// <summary>Initializes a new instance of the <see cref="MoveRequest"/> struct, with no dodge and no jump.</summary>
         /// <param name="directionX">The wanted direction along world X, in input units.</param>
         /// <param name="directionZ">The wanted direction along world Z, in input units.</param>
         /// <param name="aimYaw">The yaw to face, as <see cref="MoveInputQuantization.QuantizeYaw"/> encodes it.</param>
@@ -48,6 +48,11 @@ namespace ProjectS.Shared.Characters
         /// from the aim when there is none, once the server accepts it.
         /// </summary>
         public readonly bool IsDodgePressed => (Actions & MoveActions.Dodge) != 0;
+
+        /// <summary>
+        /// Gets whether the tick asks for a jump: it leaves the ground on this tick, once the server accepts it.
+        /// </summary>
+        public readonly bool IsJumpPressed => (Actions & MoveActions.Jump) != 0;
 
         /// <summary>Gets the same request asking for a dodge too.</summary>
         /// <returns>A copy with <see cref="MoveActions.Dodge"/> set.</returns>
@@ -67,11 +72,29 @@ namespace ProjectS.Shared.Characters
             return request;
         }
 
-        /// <summary>Gets the same request holding still, for a character whose state does not let it move.</summary>
-        /// <returns>A copy with no direction; its yaw and its actions are kept.</returns>
-        public readonly MoveRequest WithoutDirection()
+        /// <summary>Gets the same request asking for a jump too.</summary>
+        /// <returns>A copy with <see cref="MoveActions.Jump"/> set.</returns>
+        public readonly MoveRequest WithJump()
         {
             MoveRequest request = this;
+            request.Actions |= MoveActions.Jump;
+            return request;
+        }
+
+        /// <summary>Gets the same request without its jump, for a press the character's body cannot follow.</summary>
+        /// <returns>A copy with <see cref="MoveActions.Jump"/> cleared.</returns>
+        public readonly MoveRequest WithoutJump()
+        {
+            MoveRequest request = this;
+            request.Actions &= ~MoveActions.Jump;
+            return request;
+        }
+
+        /// <summary>Gets the same request holding still, for a character whose state does not let it move.</summary>
+        /// <returns>A copy with no direction and no jump; its yaw and its dodge are kept.</returns>
+        public readonly MoveRequest WithoutMovement()
+        {
+            MoveRequest request = WithoutJump();
             request.DirectionX = 0;
             request.DirectionZ = 0;
             return request;

@@ -2,6 +2,7 @@
 // cspell:words Mathf
 using System;
 using System.Collections.Generic;
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 using UnityEngine;
 using Random = System.Random;
@@ -10,8 +11,8 @@ namespace ProjectS.Client.Bots
 {
     /// <summary>
     /// Decides what a load-test bot does on its decision ticks: it goes after the nearest character within the engage
-    /// range and attacks it within reach, dodges when a character within reach starts an attack and now and then at
-    /// random, and wanders around the arena when nobody is near. Every attack and dodge it chooses passes the attack
+    /// range and attacks it within reach, dodges when a character within reach starts an attack, dodges and
+    /// jumps now and then at random, and wanders around the arena when nobody is near. Every attack and dodge it chooses passes the attack
     /// and dodge rules the server checks, so a bot sends only requests the server accepts.
     /// </summary>
     /// <remarks>
@@ -92,10 +93,10 @@ namespace ProjectS.Client.Bots
             bool hasTarget = TryFindNearest(situation, out Vector2 target);
             Vector2 direction = hasTarget ? Approach(situation.Position, target) : Wander(situation.Position);
             bool isTargetInReach = hasTarget && Vector2.Distance(situation.Position, target) <= _settings.ReachMeters;
-            BotAction action = CanAct(situation) ? ChooseAction(situation.Tick, isTargetInReach) : BotAction.None;
+            BotAction action = CanAct(situation) ? ChooseAction(situation, isTargetInReach) : BotAction.None;
             _isThreatened = false;
 
-            return new BotIntent(direction, _aimYawDegrees, action == BotAction.Attack, action == BotAction.Dodge);
+            return new BotIntent(direction, _aimYawDegrees, action);
         }
 
         private void TrackHealth(int health)
@@ -185,20 +186,31 @@ namespace ProjectS.Client.Bots
             return !hasPendingHits || situation.Health > _largestHealthDrop * _pendingHitCount;
         }
 
-        private BotAction ChooseAction(uint tick, bool isTargetInReach)
+        private BotAction ChooseAction(BotSituation situation, bool isTargetInReach)
         {
-            if (_isThreatened && TryStartDodge(tick))
+            if (_isThreatened && TryStartDodge(situation))
             {
                 return BotAction.Dodge;
             }
 
-            if (isTargetInReach && TryStartAttack(tick))
+            if (isTargetInReach && TryStartAttack(situation.Tick))
             {
                 return BotAction.Attack;
             }
 
             bool wantsRandomDodge = _random.NextDouble() < _settings.DodgeChance;
-            return wantsRandomDodge && TryStartDodge(tick) ? BotAction.Dodge : BotAction.None;
+            if (wantsRandomDodge && TryStartDodge(situation))
+            {
+                return BotAction.Dodge;
+            }
+
+            return ShouldJump() && JumpRules.CheckJump(situation.Phase).IsAllowed ? BotAction.Jump : BotAction.None;
+        }
+
+        // A bot that never jumps draws no number for it, so its seed gives the same fight as before bots could jump.
+        private bool ShouldJump()
+        {
+            return _settings.JumpChance > 0f && _random.NextDouble() < _settings.JumpChance;
         }
 
         private bool TryStartAttack(uint tick)
@@ -215,11 +227,13 @@ namespace ProjectS.Client.Bots
             return true;
         }
 
-        private bool TryStartDodge(uint tick)
+        private bool TryStartDodge(BotSituation situation)
         {
+            uint tick = situation.Tick;
             for (uint marginTick = GetFirstMarginTick(tick); marginTick <= tick + TimingMarginTicks; marginTick++)
             {
-                if (_dodgeRules.CheckDodge(AdvanceTo(marginTick), marginTick) != DodgeCheck.Allowed)
+                CombatTimeline timeline = AdvanceTo(marginTick);
+                if (_dodgeRules.CheckDodge(timeline, marginTick, situation.Phase) != DodgeCheck.Allowed)
                 {
                     return false;
                 }

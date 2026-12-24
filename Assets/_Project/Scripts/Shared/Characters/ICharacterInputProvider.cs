@@ -11,8 +11,8 @@ namespace ProjectS.Shared.Characters
         /// <returns>
         /// The request, built with <see cref="MoveInputQuantization.ToRequest"/> so it never asks for more than full
         /// speed. Zero direction holds the character in place; the yaw is always applied. It asks for a dodge
-        /// (<see cref="MoveRequest.WithDodge"/>) on the one tick after a Dodge press, never while the key is held;
-        /// the press is then used up, like an attack press.
+        /// (<see cref="MoveRequest.WithDodge"/>) or a jump (<see cref="MoveRequest.WithJump"/>) on the one tick after
+        /// its press, never while the key is held; the press is then used up, like an attack press.
         /// </returns>
         public MoveRequest GetMoveRequest();
 

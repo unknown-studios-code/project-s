@@ -264,7 +264,7 @@ namespace ProjectS.Tests.EditMode.Bots
 
         private static BotBrain CreateBrain(int seed = 1, float dodgeChance = 0f)
         {
-            var settings = new BotSettings(true, seed, 6, 15f, ReachMeters, dodgeChance, WanderMeters);
+            var settings = new BotSettings(true, seed, 6, 15f, ReachMeters, dodgeChance, 0f, WanderMeters);
             return new BotBrain(settings, _attackRules, _dodgeRules);
         }
 
@@ -275,7 +275,7 @@ namespace ProjectS.Tests.EditMode.Bots
             int health = FullHealth
         )
         {
-            return new BotSituation(tick, position, health, others);
+            return new BotSituation(tick, position, phase: default, health, others);
         }
 
         // Two decisions facing a character in reach that keeps attacking, then two alone, and so on.

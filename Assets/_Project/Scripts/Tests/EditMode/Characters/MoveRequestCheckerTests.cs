@@ -16,7 +16,8 @@ namespace ProjectS.Tests.EditMode.Characters
         private static readonly MovementTick _tick = new(
             new CharacterId(42),
             900,
-            ReplicateState.Ticked | ReplicateState.Created
+            ReplicateState.Ticked | ReplicateState.Created,
+            MovementPhase.Grounded
         );
 
         private static readonly MoveRequest _legalDodge = new MoveRequest(0, sbyte.MaxValue, RequestedYaw).WithDodge();
@@ -31,7 +32,7 @@ namespace ProjectS.Tests.EditMode.Characters
         [SetUp]
         public void SetUp()
         {
-            var rules = new MovementRules(new MovementSettings(5f, 1.1f));
+            var rules = new MovementRules(new MovementSettings(5f, 1.1f, default));
             var dodgeRules = new DodgeRules(new DodgeDefinition(30, 11, 4f));
             _movementValidator = new MovementValidator(rules, 1f / 30f, dodgeRules, new FakeRejectionLogger());
         }
@@ -89,13 +90,54 @@ namespace ProjectS.Tests.EditMode.Characters
             );
         }
 
+        [TestCase(MovementPhase.Grounded, true)]
+        [TestCase(MovementPhase.Airborne, false)]
+        [TestCase(MovementPhase.Dashing, false)]
+        public void GetAcceptedRequest_JumpWhileRunning_KeepsTheRunAndJumpsOnlyFromTheGround(
+            MovementPhase phase,
+            bool isExpectedToJump
+        )
+        {
+            // GIVEN
+            var tick = new MovementTick(new CharacterId(42), 900, _tick.State, phase);
+            MoveRequest jump = new MoveRequest(0, sbyte.MaxValue, RequestedYaw).WithJump();
+            var checker = new MoveRequestChecker(_movementValidator, new FakeDodgeValidator(isAccepting: true));
+
+            // WHEN
+            MoveRequest accepted = checker.GetAcceptedRequest(tick, jump, CurrentYaw);
+
+            // THEN
+            Assert.That(
+                (accepted.DirectionZ, accepted.IsJumpPressed),
+                Is.EqualTo((sbyte.MaxValue, isExpectedToJump)),
+                "A refused jump must cost the character nothing but the jump."
+            );
+        }
+
         [Test]
-        public void WithoutDirection_MovingDodge_KeepsOnlyTheYawAndTheDodge()
+        public void WithoutMovement_JumpingRun_KeepsNeither()
+        {
+            // GIVEN
+            MoveRequest jump = new MoveRequest(0, sbyte.MaxValue, RequestedYaw).WithJump();
+
+            // WHEN
+            MoveRequest held = jump.WithoutMovement();
+
+            // THEN
+            Assert.That(
+                (held.DirectionZ, held.IsJumpPressed),
+                Is.EqualTo(((sbyte)0, false)),
+                "A dead character must neither run nor jump."
+            );
+        }
+
+        [Test]
+        public void WithoutMovement_MovingDodge_KeepsOnlyTheYawAndTheDodge()
         {
             // GIVEN
 
             // WHEN
-            MoveRequest held = _forgedDodge.WithoutDirection();
+            MoveRequest held = _forgedDodge.WithoutMovement();
 
             // THEN
             Assert.That(

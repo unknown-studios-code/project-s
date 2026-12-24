@@ -8,14 +8,14 @@ namespace ProjectS.Tests.EditMode.Bots
 {
     public class BotInputSourceTests
     {
-        private static readonly MovementRules _rules = new(new MovementSettings(5f, 1.1f));
+        private static readonly MovementRules _rules = new(new MovementSettings(5f, 1.1f, default));
 
         [Test]
         public void TryConsumeAttackPress_AfterAnAttackIntent_IsTrueOnTheFirstTickOnly()
         {
             // GIVEN
             var input = new BotInputSource();
-            input.Apply(new BotIntent(Vector2.zero, 0f, shouldAttack: true, shouldDodge: false));
+            input.Apply(new BotIntent(Vector2.zero, 0f, BotAction.Attack));
 
             // WHEN
             bool[] presses = { input.TryConsumeAttackPress(), input.TryConsumeAttackPress() };
@@ -29,11 +29,29 @@ namespace ProjectS.Tests.EditMode.Bots
         }
 
         [Test]
+        public void GetMoveRequest_AfterAJumpIntent_JumpsOnTheFirstTickOnly()
+        {
+            // GIVEN
+            var input = new BotInputSource();
+            input.Apply(new BotIntent(Vector2.right, 90f, BotAction.Jump));
+
+            // WHEN
+            bool[] jumps = { input.GetMoveRequest().IsJumpPressed, input.GetMoveRequest().IsJumpPressed };
+
+            // THEN
+            Assert.That(
+                jumps,
+                Is.EqualTo(new[] { true, false }),
+                "A jump intent is one press of the Jump key, not a key held until the next decision."
+            );
+        }
+
+        [Test]
         public void GetMoveRequest_AfterADodgeIntent_DodgesOnTheFirstTickOnly()
         {
             // GIVEN
             var input = new BotInputSource();
-            input.Apply(new BotIntent(Vector2.right, 90f, shouldAttack: false, shouldDodge: true));
+            input.Apply(new BotIntent(Vector2.right, 90f, BotAction.Dodge));
 
             // WHEN
             bool[] dodges = { input.GetMoveRequest().IsDodgePressed, input.GetMoveRequest().IsDodgePressed };
@@ -54,7 +72,7 @@ namespace ProjectS.Tests.EditMode.Bots
         {
             // GIVEN
             var input = new BotInputSource();
-            input.Apply(new BotIntent(new Vector2(x, z), 0f, shouldAttack: false, shouldDodge: false));
+            input.Apply(new BotIntent(new Vector2(x, z), 0f, BotAction.None));
 
             // WHEN
             MoveRequest request = input.GetMoveRequest();

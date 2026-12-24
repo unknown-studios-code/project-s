@@ -9,7 +9,11 @@
   },
   "Movement": {
     "SpeedMetersPerSecond": 5,
-    "DisplacementToleranceRatio": 1.1
+    "DisplacementToleranceRatio": 1.1,
+    "Jump": {
+      "HeightMeters": 1.2,
+      "AirTimeMilliseconds": 700
+    }
   },
   "Combat": {
     "BasicAttack": {

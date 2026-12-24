@@ -8,7 +8,7 @@ using UnityEngine;
 namespace ProjectS.Server.Characters
 {
     /// <summary>
-    /// Checks every movement tick the server runs against the movement rules, running or dashing, and logs each
+    /// Checks every movement tick the server runs against the movement rules, running, jumping or dashing, and logs each
     /// rejection with the character's ID, the tick and the reason.
     /// </summary>
     internal sealed class MovementValidator : IMovementValidator
@@ -46,6 +46,18 @@ namespace ProjectS.Server.Characters
             return check;
         }
 
+        public MoveCheck ValidateJump(MovementTick tick)
+        {
+            if (IsReplay(tick))
+            {
+                return MoveCheck.Allowed;
+            }
+
+            MoveCheck check = JumpRules.CheckJump(tick.Phase);
+            LogIfRejected(tick, check);
+            return check;
+        }
+
         public MoveCheck ValidateDisplacement(MovementTick tick, Vector3 displacement)
         {
             if (IsReplay(tick))
@@ -70,7 +82,7 @@ namespace ProjectS.Server.Characters
             return check;
         }
 
-        // Only distance on the ground plane counts against the limits.
+        // Only distance on the ground plane counts against the limits: the server works out every height itself.
         private static System.Numerics.Vector2 ToHorizontal(Vector3 displacement)
         {
             return new System.Numerics.Vector2(displacement.x, displacement.z);

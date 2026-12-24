@@ -18,7 +18,7 @@ namespace ProjectS.Tests.EditMode.Networking
         {
             // GIVEN
             ServerConfig config = LoadCommittedConfig();
-            MovementSettings serverSettings = config.Movement.ToSettings();
+            MovementSettings serverSettings = config.Movement.ToSettings(ThirtyTicksPerSecond);
 
             // WHEN
             var clientSettings = CreateBroadcast(config).ToMovementSettings();
@@ -28,6 +28,24 @@ namespace ProjectS.Tests.EditMode.Networking
                 clientSettings.SpeedMetersPerSecond,
                 Is.EqualTo(serverSettings.SpeedMetersPerSecond),
                 "A client must predict with the running speed the server moves characters at, from ServerConfig.json."
+            );
+        }
+
+        [Test]
+        public void ToMovementSettings_BroadcastFromTheCommittedConfig_CarriesTheServersJump()
+        {
+            // GIVEN
+            ServerConfig config = LoadCommittedConfig();
+            JumpDefinition serverJump = config.Movement.Jump.ToDefinition(ThirtyTicksPerSecond);
+
+            // WHEN
+            JumpDefinition clientJump = CreateBroadcast(config).ToMovementSettings().Jump;
+
+            // THEN
+            Assert.That(
+                (clientJump.HeightMeters, clientJump.AirTimeTicks),
+                Is.EqualTo((serverJump.HeightMeters, serverJump.AirTimeTicks)),
+                "A client must predict jumps with the height and air time the server moves characters by."
             );
         }
 
@@ -92,7 +110,7 @@ namespace ProjectS.Tests.EditMode.Networking
         private static PredictionSettingsBroadcast CreateBroadcast(ServerConfig config)
         {
             return new PredictionSettingsBroadcast(
-                config.Movement.ToSettings(),
+                config.Movement.ToSettings(ThirtyTicksPerSecond),
                 config.Combat.BasicAttack.ToTimings(ThirtyTicksPerSecond),
                 config.Combat.Dodge.ToDefinition(ThirtyTicksPerSecond)
             );

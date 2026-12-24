@@ -11,5 +11,8 @@ namespace ProjectS.Simulation.Combat
 
         /// <summary>The character's last dodge started less than the cooldown ago.</summary>
         OnCooldown = 2,
+
+        /// <summary>The character is in the air; a dodge starts from the ground only.</summary>
+        Airborne = 3,
     }
 }

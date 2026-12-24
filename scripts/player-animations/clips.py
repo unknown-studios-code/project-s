@@ -423,6 +423,88 @@ def dodge(bearing, pelvis, lean):
     return pose
 
 
+# Jump: from the push off the ground to the reach for it, the same body in any direction.
+
+
+def jump(bearing, pelvis, lean, stride):
+    """A jump toward a bearing. The game raises the body by itself, so the clip only moves the limbs around the hips.
+
+    The stride is how far the legs split along the way: none for a jump on the spot, one for a leap out of a run.
+    """
+    along = direction(bearing, 0)
+    across = direction(pelvis + 90, 0)
+    tilt = along * lean
+    # Stretched as it leaves the ground, gathered at the top, and bent again as it lands.
+    low = Track((0, -0.1), (0.08, 0.02), (0.45, -0.03), (0.8, 0.0), (1, -0.1))
+    lean_in = Track((0, 0.8), (0.12, 0.3), (0.45, 1.0), (0.8, 0.9), (1, 1.1))
+    # Each foot, as how far it is ahead of the hips and how high. On the spot both tuck up, one a little higher.
+    lead_ahead = Track((0, 0.06), (0.1, 0.0), (0.45, 0.16), (0.8, 0.1), (1, 0.12))
+    trail_ahead = Track((0, -0.1), (0.1, -0.1), (0.45, -0.1), (0.8, -0.08), (1, -0.1))
+    lead_leap = Track((0, 0.0), (0.18, 0.3), (0.45, 0.36), (0.8, 0.24), (1, 0.06))
+    trail_leap = Track((0, -0.2), (0.14, -0.36), (0.45, -0.34), (0.8, -0.18), (1, -0.06))
+    lead_height = Track((0, 0), (0.09, 0.03), (0.4, 0.34), (0.62, 0.3), (0.88, 0.05), (1, 0))
+    trail_height = Track((0, 0), (0.1, 0.05), (0.45, 0.26), (0.66, 0.22), (0.9, 0.04), (1, 0))
+    lead_pitch = Track((0, 0), (0.09, 48), (0.4, 22), (0.75, 4), (0.92, 10), (1, 0))
+    trail_pitch = Track((0, 20), (0.1, 58), (0.45, 50), (0.75, 26), (0.92, 16), (1, 4))
+    # The arms swing up with the push and open for balance on the way down.
+    sword_hand = Track(
+        (0, (0.29, 0.18, 0.98)),
+        (0.16, (0.36, 0.2, 1.16)),
+        (0.5, (0.42, 0.1, 1.12)),
+        (0.82, (0.44, 0.08, 1.16)),
+        (1, (0.29, 0.24, 1.0)),
+    )
+    blade = Track((0, (-6, 40)), (0.2, (24, 56)), (0.6, (42, 44)), (0.85, (36, 48)), (1, (-10, 44)))
+    free_hand = Track(
+        (0, (-0.25, 0.1, 1.02)),
+        (0.16, (-0.3, 0.34, 1.32)),
+        (0.5, (-0.42, 0.22, 1.26)),
+        (0.82, (-0.48, 0.12, 1.28)),
+        (1, (-0.25, 0.25, 1.08)),
+    )
+
+    def pose(time):
+        amount = lean_in(time)
+        leads_left = np.dot(along, across) <= 0
+        feet = {}
+        for name, side in (('left_foot', LEFT), ('right_foot', RIGHT)):
+            leads = leads_left == (side == LEFT)
+            ahead = (lead_ahead if leads else trail_ahead)(time)
+            leap = (lead_leap if leads else trail_leap)(time)
+            yaw = pelvis + side * 7
+            feet[name] = {
+                'at': (direction(pelvis, 0) * ahead * (1 - stride) + along * leap * stride + across * side * 0.11)[:2],
+                'lift': (lead_height if leads else trail_height)(time),
+                'yaw': yaw,
+                'pitch': (lead_pitch if leads else trail_pitch)(time),
+                'knee': direction(yaw + side * 8, 0),
+            }
+        return {
+            'hips': {
+                'turn': (pelvis, 0.4 * tilt[1] * amount + 4, 0.4 * tilt[0] * amount),
+                'shift': (0, 0, low(time)),
+            },
+            'chest': {'turn': (0.2 * pelvis, 6 + 8 * amount + tilt[1] * amount, tilt[0] * amount)},
+            'head': {'turn': (0, 2 + 0.3 * tilt[1] * amount, 0.2 * tilt[0] * amount)},
+            'right_hand': {
+                'in_chest': True,
+                'at': sword_hand(time),
+                'blade': direction(*blade(time)),
+                'elbow': (0.75, -0.7, -0.4),
+            },
+            'left_hand': {
+                'in_chest': True,
+                'at': free_hand(time),
+                'palm': (0.85, -0.1, -0.5),
+                'elbow': (-0.85, -0.4, -0.4),
+                'curl': 40,
+            },
+            **feet,
+        }
+
+    return pose
+
+
 # Hit: added on top of whatever the body is doing.
 
 
@@ -587,6 +669,12 @@ CLIPS = {
     'DodgeRight': (0.36, 60, False, dodge(90, 40, lean=26)),
     'DodgeBackward': (0.36, 60, False, dodge(180, 0, lean=14)),
     'DodgeLeft': (0.36, 60, False, dodge(-90, -40, lean=26)),
+    # The length of a jump is the server's: the game plays the clip over it, whatever the config says.
+    'JumpInPlace': (0.7, 60, False, jump(0, 0, lean=0, stride=0)),
+    'JumpForward': (0.7, 60, False, jump(0, 0, lean=12, stride=1)),
+    'JumpRight': (0.7, 60, False, jump(90, SIDE_PELVIS, lean=9, stride=1)),
+    'JumpBackward': (0.7, 60, False, jump(180, 0, lean=5, stride=0.7)),
+    'JumpLeft': (0.7, 60, False, jump(-90, -SIDE_PELVIS, lean=9, stride=1)),
     'Hit': (0.4, 60, False, hit),
     'Death': (1.3, 60, False, death()),
 }
