@@ -213,8 +213,16 @@ namespace ProjectS.Server.Combat
 
         private bool IsRewoundBeforeRespawn(PendingHit hit, CharacterId target)
         {
-            return _combatants.TryGetRespawnTick(target, out uint respawnTick)
-                && hit.RewindTick.Tick < respawnTick + RollbackInterpolationTicks;
+            if (!_combatants.TryGetRespawnTick(target, out uint respawnTick))
+            {
+                return false;
+            }
+
+            // FishNet rewinds past the tick by the view's fraction of one, so a view between ticks also shows part of
+            // the tick before: on the first tick that shows the respawn, that part is the body.
+            uint firstTickBack = respawnTick + RollbackInterpolationTicks;
+            PreciseTick rewind = hit.RewindTick;
+            return rewind.Tick < firstTickBack || (rewind.Tick == firstTickBack && rewind.PercentAsDouble > 0d);
         }
 
         private void RaiseHitResolved(HitResolution resolution)
