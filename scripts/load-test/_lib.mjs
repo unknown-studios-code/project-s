@@ -409,6 +409,9 @@ export function resolveHost({ host = '', distribution = '', container = '' } = {
   }
 }
 
+// The script that starts the bots, one after another; stop-bots.mjs finds it by this name.
+export const botLauncherName = 'start-bots.sh';
+
 // Writes a bash script where the host can read it and returns its path on the host. The scripts run inside the Linux
 // host, which has bash but maybe not Node.
 export function writeHostScript(host, name, text) {
@@ -522,24 +525,47 @@ export function getRunningPlayerIds(host, processIds, name) {
     .map((fields) => Number(fields[1]));
 }
 
-// Sends SIGTERM to the processes, then SIGKILL to any still running after the grace period. Returns how many ran.
-export async function stopPlayers(host, processIds, name, graceSeconds = 10) {
-  const running = getRunningPlayerIds(host, processIds, name);
+// The IDs of the processes on the host that run this repository's bot launcher, one for each start whose bots still run.
+// Every process is looked at, because no file names a launcher that has just started.
+function getRunningLauncherIds(host) {
+  const script = host.path(join(hostScriptFolder, botLauncherName));
+  const { stdout } = host.exec(['ps', '-eo', 'pid=,args=']);
+  return stdout
+    .split(/\r?\n/)
+    .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line))
+    .filter((fields) => fields && fields[2].includes(script))
+    .map((fields) => Number(fields[1]));
+}
+
+// Sends SIGTERM to the processes that getRunning finds, then SIGKILL to any it still finds after the grace period.
+// Returns how many it found at first.
+async function stopProcesses(host, getRunning, graceSeconds = 10) {
+  const running = getRunning();
   if (running.length === 0) {
     return 0;
   }
 
   host.exec(['kill', '-TERM', ...running.map(String)]);
   const deadline = Date.now() + graceSeconds * 1000;
-  while (Date.now() < deadline && getRunningPlayerIds(host, running, name).length > 0) {
+  while (Date.now() < deadline && getRunning().length > 0) {
     await sleep(500);
   }
 
-  const remaining = getRunningPlayerIds(host, running, name);
+  const remaining = getRunning();
   if (remaining.length > 0) {
     host.exec(['kill', '-KILL', ...remaining.map(String)]);
   }
   return running.length;
+}
+
+// Stops the players among processIds that still run the named executable. Returns how many ran.
+export function stopPlayers(host, processIds, name) {
+  return stopProcesses(host, () => getRunningPlayerIds(host, processIds, name));
+}
+
+// Stops the launchers that may still be starting bots. Returns how many ran.
+export function stopBotLaunchers(host) {
+  return stopProcesses(host, () => getRunningLauncherIds(host));
 }
 
 // The log of bot number index, such as Logs/load-test/bot-007.log.

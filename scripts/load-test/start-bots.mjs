@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import {
   addCpuAffinity,
   botExecutableName,
+  botLauncherName,
   botPidFile,
   getBotStatus,
   getRunningPlayerIds,
@@ -39,7 +40,8 @@ const pollSeconds = 2;
 // Runs inside the Linux host: one headless client process per bot, started a stagger apart so they do not all connect
 // at once. Bot i (from <first bot>) plays with seed <seed base> + i, logs to <log folder>/bot-<iii>.log, and its
 // process ID goes into the pid file as "<pid> <i>". The pid file starts empty when the first bot is 1 and grows
-// otherwise. It then waits for every bot it started to exit, which keeps a WSL distribution running.
+// otherwise. It then waits for every bot it started to exit, which keeps a WSL distribution running. SIGTERM ends it
+// between two bots, never between starting one and writing its process ID down.
 //   start-bots.sh <executable> <log folder> <pid file> <count> <address> <port> <seed base> <stagger ms> <first bot>
 const launcherScript = `#!/usr/bin/env bash
 set -euo pipefail
@@ -62,7 +64,15 @@ if ((first_bot == 1)); then
     : >"$pid_file"
 fi
 
+is_stopping=false
+trap 'is_stopping=true' TERM
+
 for ((i = first_bot; i <= last_bot; i++)); do
+    if [[ $is_stopping == true ]]; then
+        echo "Stopped before bot $i of $last_bot."
+        exit 0
+    fi
+
     seed=$((seed_base + i))
     log_file=$(printf '%s/bot-%03d.log' "$log_folder" "$i")
     "$executable" -batchmode -nographics -logFile "$log_file" \\
@@ -71,12 +81,16 @@ for ((i = first_bot; i <= last_bot; i++)); do
     echo "Started bot $i (process $!, seed $seed)."
 
     if ((i < last_bot)); then
-        sleep "$stagger_seconds"
+        # A signal interrupts wait, but would let a sleep in the foreground finish first.
+        sleep "$stagger_seconds" &
+        wait "$!" || true
     fi
 done
 
-wait
-echo "Every bot this launcher started has exited."
+# The signal ends this wait too, while the bots still run.
+if [[ $is_stopping == false ]] && wait; then
+    echo "Every bot this launcher started has exited."
+fi
 `;
 
 export const botOptions = {
@@ -120,7 +134,7 @@ export async function startBots(host, { count, address, port, seedBase, staggerM
 
   const command = [
     'bash',
-    writeHostScript(host, 'start-bots.sh', launcherScript),
+    writeHostScript(host, botLauncherName, launcherScript),
     host.path(executable),
     host.path(logFolder),
     host.path(botPidFile),
