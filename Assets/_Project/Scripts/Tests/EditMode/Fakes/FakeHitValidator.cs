@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ProjectS.Server.Combat;
 using ProjectS.Shared.Characters;
+using UnityEngine;
 
 namespace ProjectS.Tests.EditMode.Fakes
 {
@@ -21,7 +22,7 @@ namespace ProjectS.Tests.EditMode.Fakes
             _targetsByAttacker[attacker] = targets;
         }
 
-        public int FindTargets(PendingHit hit, CharacterId[] targets)
+        public int FindTargets(PendingHit hit, Vector3 origin, CharacterId[] targets)
         {
             _queries.Add(hit);
             if (!_targetsByAttacker.TryGetValue(hit.Attacker, out CharacterId[] found))

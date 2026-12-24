@@ -21,19 +21,18 @@ namespace ProjectS.Server.Core
         private readonly Dictionary<CharacterId, int> _slots;
         private readonly Stack<int> _freeSlots;
 
-        /// <param name="maximumRequests">Requests a character may send within one window. Positive.</param>
-        /// <param name="windowTicks">Length of the window, in ticks. Positive.</param>
+        /// <param name="rate">How many requests a character may send, and within how many ticks.</param>
         /// <param name="capacity">Most characters tracked at once (Network.MaximumClients). Positive.</param>
-        public RequestRateLimiter(int maximumRequests, uint windowTicks, int capacity)
+        public RequestRateLimiter(RequestRate rate, int capacity)
         {
-            if (maximumRequests <= 0)
+            if (rate.MaximumRequests <= 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(maximumRequests), maximumRequests, "Must be positive.");
+                throw new ArgumentOutOfRangeException(nameof(rate), rate.MaximumRequests, "Must be positive.");
             }
 
-            _maximumRequests = maximumRequests;
-            _windowTicks = windowTicks;
-            _acceptedTicks = new uint[capacity * maximumRequests];
+            _maximumRequests = rate.MaximumRequests;
+            _windowTicks = rate.WindowTicks;
+            _acceptedTicks = new uint[capacity * _maximumRequests];
             _acceptedCounts = new int[capacity];
             _nextIndices = new int[capacity];
             _reportedTicks = new uint[capacity];
