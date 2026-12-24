@@ -140,7 +140,7 @@ namespace ProjectS.Shared.Combat
 
         /// <summary>
         /// Tells every observer but the owner, which already plays it, that the server accepted a dodge. The server's
-        /// movement calls this on the tick its <see cref="IDodgeValidator"/> starts the dodge.
+        /// movement calls this on the tick its <see cref="IMovementResolver"/> starts the dodge.
         /// </summary>
         [ObserversRpc(ExcludeOwner = true)]
         public void NotifyDodgeStarted()

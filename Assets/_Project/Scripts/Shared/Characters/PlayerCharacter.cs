@@ -55,7 +55,7 @@ namespace ProjectS.Shared.Characters
         {
             Id = id;
             SetRules(rules);
-            _movement.BindServer(id, server);
+            _movement.BindServer(id, server.Movement);
             _combat.BindServer(id, server.Attacks);
             _health.BindServer(server.MaximumHealth);
         }

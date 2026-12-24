@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using FishNet.Managing.Timing;
-using FishNet.Object.Prediction;
 using ProjectS.Server.Combat;
 using ProjectS.Server.Core;
 using ProjectS.Shared.Characters;
@@ -86,9 +85,7 @@ namespace ProjectS.Tests.EditMode.Combat
 
         public bool Dodge(CharacterId dodger, uint tick, MovementPhase phase = MovementPhase.Grounded)
         {
-            return Combat.TryStartDodge(
-                new MovementTick(dodger, tick, ReplicateState.Ticked | ReplicateState.Created, phase)
-            );
+            return Combat.TryStartDodge(dodger, tick, phase);
         }
 
         /// <summary>Starts a swing whose hitbox opens on <paramref name="hitTick"/> and finds the targets, closest first.</summary>

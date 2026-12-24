@@ -4,6 +4,7 @@ using FishNet.Managing.Timing;
 using ProjectS.Server.Core;
 using ProjectS.Shared.Characters;
 using ProjectS.Shared.Combat;
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 using Unity.Profiling;
 
@@ -19,7 +20,7 @@ namespace ProjectS.Server.Combat
     /// <see cref="EndTick"/>: a dodge accepted on the tick a hit lands still protects from it. A refused action changes
     /// nothing, and is logged once with the character's ID, the tick and the reason.
     /// </remarks>
-    internal sealed class ArenaCombat : IAttackHandler, IDodgeValidator
+    internal sealed class ArenaCombat : IAttackHandler
     {
         private const string AttackRequestType = nameof(AttackRequest);
         private const string DodgeRequestType = nameof(MoveActions.Dodge);
@@ -112,25 +113,27 @@ namespace ProjectS.Server.Combat
         /// Starts the dodge a character's movement asks for, unless it is dead, in the air, in an action that does not
         /// allow one, or on cooldown. A dodge during a Windup cancels the swing.
         /// </summary>
-        public bool TryStartDodge(MovementTick tick)
+        /// <param name="phase">How the character's body moves before the tick.</param>
+        /// <returns>True when the dodge started: the character is invulnerable from this tick.</returns>
+        public bool TryStartDodge(CharacterId character, uint tick, MovementPhase phase)
         {
             using (_dodgeMarker.Auto())
             {
-                if (!TryGetLiving(tick.Character, out CombatantState dodger))
+                if (!TryGetLiving(character, out CombatantState dodger))
                 {
-                    LogDodgeRejection(tick, DeadReason);
+                    LogDodgeRejection(character, tick, DeadReason);
                     return false;
                 }
 
-                CombatActionResult dodge = _rules.StartDodge(dodger.Timeline, tick.Tick, tick.Phase);
+                CombatActionResult dodge = _rules.StartDodge(dodger.Timeline, tick, phase);
                 if (!dodge.IsAllowed)
                 {
-                    LogDodgeRejection(tick, dodge.Check.ToString());
+                    LogDodgeRejection(character, tick, dodge.Check.ToString());
                     return false;
                 }
 
                 // Only a swing still in its Windup has a hit waiting, since that hit lands as the Windup ends.
-                _hits.Cancel(tick.Character);
+                _hits.Cancel(character);
                 dodger.Timeline = dodge.Timeline;
                 return true;
             }
@@ -211,9 +214,9 @@ namespace ProjectS.Server.Combat
             );
         }
 
-        private void LogDodgeRejection(MovementTick tick, string reason)
+        private void LogDodgeRejection(CharacterId character, uint tick, string reason)
         {
-            _rejectionLogger.LogRejection(new RequestRejection(tick.Character, DodgeRequestType, reason, tick.Tick));
+            _rejectionLogger.LogRejection(new RequestRejection(character, DodgeRequestType, reason, tick));
         }
     }
 }

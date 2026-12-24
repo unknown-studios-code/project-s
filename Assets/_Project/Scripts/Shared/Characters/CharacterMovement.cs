@@ -13,9 +13,8 @@ namespace ProjectS.Shared.Characters
     /// <see cref="MoveRequest"/> and moves at once; the server runs the same <see cref="MovementRules"/> on the input
     /// it receives, validates the tick, and sends back the state the owner corrects to. Each tick moves the root by
     /// the rules and turns it to the requested yaw (<see cref="CharacterMotor"/>); the <see cref="Graphic"/> child is
-    /// smoothed toward the root between ticks, so corrections blend in. A dodge the server's
-    /// <see cref="IDodgeValidator"/> accepts starts a <see cref="DodgeDash"/>, which moves the character instead of
-    /// running until the dodge's window ends. A jump the <see cref="IMovementValidator"/> accepts lifts it off the ground.
+    /// smoothed toward the root between ticks, so corrections blend in. What the server allows of a request is decided by
+    /// its <see cref="IMovementResolver"/>.
     /// </summary>
     /// <remarks>
     /// <see cref="PlayerCharacter"/> gives it its rules on every side before it spawns, and its server binding on the
@@ -46,8 +45,7 @@ namespace ProjectS.Shared.Characters
 
         private CharacterMotor _motor;
         private ICharacterInputProvider _inputProvider;
-        private IMovementValidator _validator;
-        private IDodgeValidator _dodgeValidator;
+        private IMovementResolver _resolver;
         private CharacterId _characterId;
         private ForwardedJump _forwardedJump;
 
@@ -87,8 +85,7 @@ namespace ProjectS.Shared.Characters
         public override void OnStopServer()
         {
             // The pool hands this object to the next player, who must not inherit this character's server binding.
-            _validator = null;
-            _dodgeValidator = null;
+            _resolver = null;
             _characterId = default;
         }
 
@@ -105,13 +102,12 @@ namespace ProjectS.Shared.Characters
             Motor.Rules = rules;
         }
 
-        /// <summary>Gives the character, before the server spawns it, what decides its movement and its dodges.</summary>
+        /// <summary>Gives the character, before the server spawns it, what decides its movement.</summary>
         [Server(UseIsStarted = true)]
-        internal void BindServer(CharacterId id, CharacterServerBinding server)
+        internal void BindServer(CharacterId id, IMovementResolver resolver)
         {
             _characterId = id;
-            _validator = server.Movement;
-            _dodgeValidator = server.Dodges;
+            _resolver = resolver;
         }
 
         /// <summary>
@@ -200,39 +196,16 @@ namespace ProjectS.Shared.Characters
                 return;
             }
 
-            // Dead is a state the server knows, not a forged request, so the movement is dropped without a log line; a
-            // dodge asked for while dead is still refused and logged, like an attack.
-            var tick = new MovementTick(_characterId, TimeManager.Tick, state, Phase);
-            MoveRequest received = _health.IsDead ? request.WithoutMovement() : request;
-            var checker = new MoveRequestChecker(_validator, _dodgeValidator);
-            MoveRequest accepted = checker.GetAcceptedRequest(tick, received, Motor.Yaw);
-            if (accepted.IsDodgePressed)
+            // FishNet replays ticks on clients only, so the server decides each one once.
+            var tick = new MovementTick(_characterId, TimeManager.Tick, _health.IsDead);
+            DodgeOutcome dodge = _resolver.Resolve(tick, request, Motor);
+            if (dodge == DodgeOutcome.Started)
             {
-                Motor.StartDash(accepted);
                 _combat.NotifyDodgeStarted();
             }
-            else if (request.IsDodgePressed && !state.ContainsReplayed())
+            else if (dodge == DodgeOutcome.Refused)
             {
                 _combat.NotifyDodgeRejected(Owner, request.GetTick());
-            }
-
-            if (!_health.IsDead || Phase == MovementPhase.Airborne)
-            {
-                MoveWithinLimits(tick, accepted);
-            }
-        }
-
-        private void MoveWithinLimits(MovementTick tick, MoveRequest accepted)
-        {
-            bool isDashing = Phase == MovementPhase.Dashing;
-            var start = new Pose(transform.position, transform.rotation);
-            Vector3 displacement = Motor.Move(accepted, (float)TimeManager.TickDelta);
-            MoveCheck check = isDashing
-                ? _validator.ValidateDashDisplacement(tick, displacement)
-                : _validator.ValidateDisplacement(tick, displacement);
-            if (!check.IsAllowed)
-            {
-                Motor.SetPose(start);
             }
         }
 
