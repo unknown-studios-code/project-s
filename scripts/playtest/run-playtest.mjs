@@ -12,6 +12,7 @@
 // Build on, into Build/MacClientDevelopment/project-s.app (--client names another executable). The Editor must be open,
 // out of Play Mode and without unsaved scene changes: it plays as the client, with the multiplayer role set to Client
 // for the run, because in the default role it would also run the server's latency simulator and double the round trip.
+// The run is silent: it mutes the Editor, and the bot's client plays no sound.
 // Ctrl+C stops the run and puts the Editor back as the end of a run does.
 // --windup-milliseconds overrides Combat.BasicAttack.WindupMilliseconds for the run; the committed config is not touched.
 // Exits 0 when the run finished; the numbers are for reading, not a pass or fail.
@@ -27,6 +28,7 @@ import { readRecording, reportCommon, settleSeconds } from './recording.mjs';
 const scenarioFolder = join(projectRoot, 'scripts/playtest/scenarios');
 const roles = 'Unity.Multiplayer.Editor.EditorMultiplayerRolesManager.ActiveMultiplayerRoleMask';
 const flags = 'Unity.Multiplayer.MultiplayerRoleFlags';
+const mute = 'UnityEditor.EditorUtility.audioMasterMute';
 // How much longer than its scenario a run may take: the recorder compiles, waits for the client to settle and writes its files.
 const spareSeconds = 25;
 
@@ -49,40 +51,41 @@ function evaluate(code) {
   return runUnity(['command', 'script', 'eval', '--code', code, '--project-path', projectRoot, '--result-only', '--no-banner']).stdout.trim();
 }
 
-// Reads the multiplayer role to put back after the run, and why the run may not start: it opens the bootstrap scene, which
-// drops unsaved changes without asking.
+// Reads the multiplayer role and the mute switch to put back after the run, and why the run may not start: it opens the
+// bootstrap scene, which drops unsaved changes without asking.
 function readEditorState() {
   const answer = evaluate(
     'var unsaved = new System.Collections.Generic.List<string>(); ' +
       'for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++) { ' +
       'var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i); if (scene.isDirty) { unsaved.Add(scene.name.Length > 0 ? scene.name : "Untitled"); } } ' +
-      `return (int)${roles} + ":" + UnityEditor.EditorApplication.isPlaying + ":" + string.Join(", ", unsaved);`
+      `return (int)${roles} + ":" + ${mute} + ":" + UnityEditor.EditorApplication.isPlaying + ":" + string.Join(", ", unsaved);`
   );
-  const match = /^"?(-?\d+):(True|False):(.*?)"?$/.exec(answer);
+  const match = /^"?(-?\d+):(True|False):(True|False):(.*?)"?$/.exec(answer);
   if (!match) {
     return { problem: 'the Editor did not answer. Close any dialog it shows and wait for it to finish compiling.' };
   }
 
-  const [, role, isPlaying, unsaved] = match;
+  const [, role, muted, isPlaying, unsaved] = match;
   if (isPlaying === 'True') {
     return { problem: 'the Editor is in Play Mode. Stop it first.' };
   }
-  return { role, problem: unsaved ? `unsaved changes in ${unsaved}: the run opens another scene and would lose them. Save or discard them first.` : '' };
+  const before = { role, isMuted: muted === 'True' };
+  return { before, problem: unsaved ? `unsaved changes in ${unsaved}: the run opens another scene and would lose them. Save or discard them first.` : '' };
 }
 
-// Stops Play Mode and puts the multiplayer role back. Unity refuses to change the role until Play Mode has ended, so this
-// asks again until it has. It blocks, so that a run stopped by a signal cannot go on meanwhile.
-function restoreEditor(role) {
+// Stops Play Mode and puts the multiplayer role and the sound back. Unity refuses to change the role until Play Mode has
+// ended, so this asks again until it has. It blocks, so that a run stopped by a signal cannot go on meanwhile.
+function restoreEditor({ role, isMuted }) {
   const code =
     'if (UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode) { UnityEditor.EditorApplication.isPlaying = false; return "stopping"; } ' +
-    `${roles} = (${flags})${role}; return "restored";`;
+    `${roles} = (${flags})${role}; ${mute} = ${isMuted}; return "restored";`;
   for (let attempt = 0; attempt < 40; attempt++) {
     if (evaluate(code).includes('restored')) {
       return;
     }
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
   }
-  say('yellow', 'WARN  the Editor did not leave Play Mode: stop it yourself, then set its multiplayer role back from Client.');
+  say('yellow', 'WARN  the Editor did not leave Play Mode: stop it yourself, then set its multiplayer role back from Client and unmute the Game view.');
 }
 
 function isPortFree(port) {
@@ -144,7 +147,7 @@ async function play(name, folder, options, processes) {
   processes.push(spawn(join(projectRoot, options.client), bot, { cwd: projectRoot, stdio: 'ignore' }));
 
   evaluate(
-    `UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/_Project/Scenes/Bootstrap/Main.unity"); ${roles} = ${flags}.Client; UnityEditor.EditorApplication.isPlaying = true; return "";`
+    `UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/_Project/Scenes/Bootstrap/Main.unity"); ${roles} = ${flags}.Client; ${mute} = true; UnityEditor.EditorApplication.isPlaying = true; return "";`
   );
   await sleep(9000);
 
@@ -219,7 +222,7 @@ runWhenMain(import.meta.url, async (argv) => {
     return 1;
   }
 
-  const { role, problem } = readEditorState();
+  const { before, problem } = readEditorState();
   if (problem) {
     say('red', `FAIL  ${problem}`);
     return 1;
@@ -232,7 +235,7 @@ runWhenMain(import.meta.url, async (argv) => {
   const processes = [];
   const cleanUp = () => {
     processes.reverse().forEach((child) => child.kill('SIGTERM'));
-    restoreEditor(role);
+    restoreEditor(before);
   };
 
   // Node ends on a signal without running the finally below. The handler stays on, because npm passes Ctrl+C on too and a
