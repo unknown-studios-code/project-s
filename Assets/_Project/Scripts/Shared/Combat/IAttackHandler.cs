@@ -3,7 +3,8 @@ namespace ProjectS.Shared.Combat
     /// <summary>
     /// The server's decision on each attack request, declared here so <see cref="CharacterCombat"/> can call it and
     /// implemented by the server. A refused request changes nothing in the character's combat state and is logged by
-    /// the implementation with the character's ID, the tick and the reason.
+    /// the implementation with the character's ID, the tick and the reason, except
+    /// <see cref="AttackRejectionReason.OverRateAgain"/>, which is only counted.
     /// </summary>
     public interface IAttackHandler
     {

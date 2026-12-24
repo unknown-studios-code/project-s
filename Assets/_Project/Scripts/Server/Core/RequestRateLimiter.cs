@@ -6,7 +6,8 @@ namespace ProjectS.Server.Core
 {
     /// <summary>
     /// Limits how many requests of one kind each character may send within a sliding window of ticks. Each kind of
-    /// request owns its own limiter. All storage is allocated once, for the most characters the server holds.
+    /// request owns its own limiter, which also tells a character's first refusal in a window from the ones that follow it,
+    /// so a flood of requests cannot fill the log. All storage is allocated once, for the most characters the server holds.
     /// </summary>
     internal sealed class RequestRateLimiter
     {
@@ -15,6 +16,8 @@ namespace ProjectS.Server.Core
         private readonly uint[] _acceptedTicks;
         private readonly int[] _acceptedCounts;
         private readonly int[] _nextIndices;
+        private readonly uint[] _reportedTicks;
+        private readonly bool[] _hasReported;
         private readonly Dictionary<CharacterId, int> _slots;
         private readonly Stack<int> _freeSlots;
 
@@ -33,6 +36,8 @@ namespace ProjectS.Server.Core
             _acceptedTicks = new uint[capacity * maximumRequests];
             _acceptedCounts = new int[capacity];
             _nextIndices = new int[capacity];
+            _reportedTicks = new uint[capacity];
+            _hasReported = new bool[capacity];
             _slots = new Dictionary<CharacterId, int>(capacity);
             _freeSlots = new Stack<int>(capacity);
 
@@ -77,8 +82,26 @@ namespace ProjectS.Server.Core
             {
                 _acceptedCounts[slot] = 0;
                 _nextIndices[slot] = 0;
+                _hasReported[slot] = false;
                 _freeSlots.Push(slot);
             }
+        }
+
+        /// <summary>Asks whether to report a request <see cref="TryAcquire"/> has just refused.</summary>
+        /// <returns>True for the character's first refusal, and again once a window has passed since the last true.</returns>
+        public bool TryReportRefusal(CharacterId character, uint tick)
+        {
+            if (
+                !TryGetSlot(character, out int slot)
+                || (_hasReported[slot] && tick - _reportedTicks[slot] < _windowTicks)
+            )
+            {
+                return false;
+            }
+
+            _reportedTicks[slot] = tick;
+            _hasReported[slot] = true;
+            return true;
         }
 
         private bool TryGetSlot(CharacterId character, out int slot)

@@ -20,7 +20,7 @@ namespace ProjectS.Client.Core
     /// <remarks>
     /// With <c>-bot</c> the character reads a <see cref="BotInputSource"/> instead of the player's devices, and the
     /// client spends its time on the netcode: it runs at the tick rate, leaves the camera rig, the hit feedback and the
-    /// characters' animation, sound, swing, hit flash and dodge views off, and quits with an error code when its
+    /// characters' animation, sound, swing and tint views off, and quits with an error code when its
     /// connection stops, since a bot never reconnects. Release builds carry no debug UI; in the Editor and development
     /// builds a bot keeps it.
     /// </remarks>
@@ -135,13 +135,12 @@ namespace ProjectS.Client.Core
 
         private void OnClientObjectsSpawnedAdd(int objectId, NetworkObject spawned)
         {
-            // A bot shows nothing, so every character's animation, sounds, slash, hit flash and dodge tint stay off.
+            // A bot shows nothing, so every character's animation, sounds, slash and tint stay off.
             DisableView<CharacterAnimationView>(spawned);
             DisableView<CharacterSoundView>(spawned);
             DisableView<AudioSource>(spawned);
             DisableView<SwingView>(spawned);
-            DisableView<HitFlashView>(spawned);
-            DisableView<DodgeView>(spawned);
+            DisableView<CharacterTintView>(spawned);
         }
 
         private void QuitIfBot(int exitCode)

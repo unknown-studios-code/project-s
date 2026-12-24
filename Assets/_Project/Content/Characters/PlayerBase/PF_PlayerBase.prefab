@@ -17,13 +17,12 @@ GameObject:
   - component: {fileID: 5217716173205263358}
   - component: {fileID: 5707511075999582167}
   - component: {fileID: 8939853924078627736}
-  - component: {fileID: 3962361802182833319}
-  - component: {fileID: 7739902232702331783}
   - component: {fileID: 5757146578245503177}
   - component: {fileID: 4693068017490913267}
   - component: {fileID: 464642191704741091}
   - component: {fileID: 1205854014102712204}
   - component: {fileID: 8943036623001866678}
+  - component: {fileID: 6724365987294927826}
   m_Layer: 0
   m_Name: PF_PlayerBase
   m_TagString: Untagged
@@ -235,49 +234,6 @@ MonoBehaviour:
   _graphic: {fileID: 6072164946744446750}
   _slashRenderer: {fileID: 3161476854667135135}
   _hitCapsule: {fileID: 7674597543423148181}
---- !u!114 &3962361802182833319
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1322512669811056401}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 082e9ccd59a1f11469396d71006084dc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: ProjectS.Client::ProjectS.Client.Combat.HitFlashView
-  _health: {fileID: 5217716173205263358}
-  _renderers:
-  - {fileID: 544330680371918017}
-  - {fileID: 5155178685587044999}
-  - {fileID: 5736303276358488042}
-  - {fileID: 6496882398476539166}
-  - {fileID: 5298360257992424132}
-  - {fileID: 1250892075360190258}
-  _flashColor: {r: 1, g: 0.25, b: 0.25, a: 1}
-  _flashSeconds: 0.15
---- !u!114 &7739902232702331783
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1322512669811056401}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e0d7e5eb16daae4e84e946db759f8df, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: ProjectS.Client::ProjectS.Client.Combat.DodgeView
-  _combat: {fileID: 7027191039273105163}
-  _renderers:
-  - {fileID: 544330680371918017}
-  - {fileID: 5155178685587044999}
-  - {fileID: 5736303276358488042}
-  - {fileID: 6496882398476539166}
-  - {fileID: 5298360257992424132}
-  - {fileID: 1250892075360190258}
-  _invulnerableColor: {r: 0.65, g: 0.85, b: 1, a: 1}
 --- !u!114 &5757146578245503177
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -459,6 +415,30 @@ MonoBehaviour:
   - {fileID: 8300000, guid: c65c7928aa24747a69b3488e47e9dd52, type: 3}
   _impactBiteVolume: 0.7
   _pitchVariation: 0.06
+--- !u!114 &6724365987294927826
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1322512669811056401}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 739f8581c034f44cca4d37fcdabe1c87, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectS.Client::ProjectS.Client.Combat.CharacterTintView
+  _health: {fileID: 5217716173205263358}
+  _combat: {fileID: 7027191039273105163}
+  _renderers:
+  - {fileID: 544330680371918017}
+  - {fileID: 5155178685587044999}
+  - {fileID: 5736303276358488042}
+  - {fileID: 6496882398476539166}
+  - {fileID: 5298360257992424132}
+  - {fileID: 1250892075360190258}
+  _flashColor: {r: 1, g: 0.25, b: 0.25, a: 1}
+  _flashSeconds: 0.15
+  _invulnerableColor: {r: 0.65, g: 0.85, b: 1, a: 1}
 --- !u!1 &3686291610360340774
 GameObject:
   m_ObjectHideFlags: 0

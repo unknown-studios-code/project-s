@@ -1,6 +1,9 @@
 namespace ProjectS.Shared.Combat
 {
-    /// <summary>Why the server refused an attack request. Sent to the owner and written to the server log.</summary>
+    /// <summary>
+    /// Why the server refused an attack request. Sent to the owner and written to the server log, except
+    /// <see cref="OverRateAgain"/>.
+    /// </summary>
     public enum AttackRejectionReason
     {
         /// <summary>The request was not refused: the attack started.</summary>
@@ -26,5 +29,11 @@ namespace ProjectS.Shared.Combat
 
         /// <summary>The request's view tick is older than the server's rewind window.</summary>
         StaleTick = 7,
+
+        /// <summary>
+        /// The character is still over the rate less than a second after an <see cref="OverRate"/>. The server counts the
+        /// request and neither logs nor answers it, or a client that floods it would fill its log and its bandwidth.
+        /// </summary>
+        OverRateAgain = 8,
     }
 }
