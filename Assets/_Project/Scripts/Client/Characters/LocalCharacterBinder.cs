@@ -1,7 +1,5 @@
 using System;
-using FishNet.Managing.Client;
 using FishNet.Managing.Timing;
-using FishNet.Object;
 using ProjectS.Client.Combat;
 using ProjectS.Shared.Characters;
 
@@ -12,79 +10,62 @@ namespace ProjectS.Client.Characters
     /// </summary>
     internal sealed class LocalCharacterBinder : IDisposable
     {
-        private readonly ClientManager _clientManager;
+        private readonly CharacterRoster _roster;
         private readonly TimeManager _timeManager;
         private readonly ICharacterInputProvider _inputProvider;
         private readonly CharacterCameraRig _cameraRig;
-        private PlayerCharacter _ownedCharacter;
         private LocalCombatController _combatController;
 
         public LocalCharacterBinder(
-            ClientManager clientManager,
+            CharacterRoster roster,
+            TimeManager timeManager,
             ICharacterInputProvider inputProvider,
             CharacterCameraRig cameraRig
         )
         {
-            _clientManager = clientManager;
-            _timeManager = clientManager.NetworkManager.TimeManager;
+            _roster = roster;
+            _timeManager = timeManager;
             _inputProvider = inputProvider;
             _cameraRig = cameraRig;
-
-            _clientManager.Objects.OnSpawnedAdd += OnClientObjectsSpawnedAdd;
-            _clientManager.Objects.OnSpawnedRemove += OnClientObjectsSpawnedRemove;
-            _clientManager.Objects.OnSpawnedClear += OnClientObjectsSpawnedClear;
+            _roster.CharacterJoined += OnRosterCharacterJoined;
+            _roster.CharacterLeft += OnRosterCharacterLeft;
         }
 
         public void Dispose()
         {
-            _clientManager.Objects.OnSpawnedAdd -= OnClientObjectsSpawnedAdd;
-            _clientManager.Objects.OnSpawnedRemove -= OnClientObjectsSpawnedRemove;
-            _clientManager.Objects.OnSpawnedClear -= OnClientObjectsSpawnedClear;
+            _roster.CharacterJoined -= OnRosterCharacterJoined;
+            _roster.CharacterLeft -= OnRosterCharacterLeft;
             StopCombatController();
         }
 
-        // FishNet sets the owner before it raises this, but marks the object as client-initialized only afterwards,
-        // so ownership is read from Owner.IsLocalClient rather than IsOwner.
-        private void OnClientObjectsSpawnedAdd(int objectId, NetworkObject spawned)
+        private void OnRosterCharacterJoined(RosterMember member)
         {
-            if (!spawned.Owner.IsLocalClient || !spawned.TryGetComponent(out PlayerCharacter character))
+            if (!member.IsMine)
             {
                 return;
             }
 
             StopCombatController();
-            _ownedCharacter = character;
-            _cameraRig.Follow(character.Movement.Graphic);
+            CharacterMovement movement = member.Character.Movement;
+            _cameraRig.Follow(movement.Graphic);
             _combatController = new LocalCombatController(
-                character,
+                member.Character,
                 _inputProvider,
-                character.Combat.Rules,
+                member.Character.Combat.Rules,
                 _timeManager
             );
 
             // The movement reads the player's input through the controller, which drops the dodges it refuses.
-            character.Movement.SetInputProvider(_combatController);
+            movement.SetInputProvider(_combatController);
         }
 
-        private void OnClientObjectsSpawnedRemove(int objectId, NetworkObject removed)
+        private void OnRosterCharacterLeft(RosterMember member)
         {
-            if (_ownedCharacter != null && removed.gameObject == _ownedCharacter.gameObject)
+            if (member.IsMine)
             {
-                ForgetOwnedCharacter();
+                StopCombatController();
+                _cameraRig.StopFollowing();
             }
-        }
-
-        // FishNet clears every spawned object at once when the connection stops.
-        private void OnClientObjectsSpawnedClear()
-        {
-            ForgetOwnedCharacter();
-        }
-
-        private void ForgetOwnedCharacter()
-        {
-            _ownedCharacter = null;
-            StopCombatController();
-            _cameraRig.StopFollowing();
         }
 
         private void StopCombatController()

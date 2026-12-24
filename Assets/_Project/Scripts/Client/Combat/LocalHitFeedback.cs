@@ -1,11 +1,8 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Managing.Client;
 using FishNet.Managing.Timing;
-using FishNet.Object;
 using ProjectS.Client.Characters;
 using ProjectS.Shared.Characters;
-using ProjectS.Shared.Combat;
 using ProjectS.Simulation.Combat;
 using Unity.Profiling;
 using UnityEngine;
@@ -19,9 +16,6 @@ namespace ProjectS.Client.Combat
     /// </summary>
     internal sealed class LocalHitFeedback : IDisposable
     {
-        // The arena's client limit (Network.MaximumClients, 250) with room to spare; the dictionary grows past it.
-        private const int CharacterCapacity = 256;
-
         private const double MillisecondsPerSecond = 1000d;
 
         // The answer to a swing takes the round trip, and on top of it the ticks the request and the changed health wait
@@ -30,60 +24,42 @@ namespace ProjectS.Client.Combat
 
         private static readonly ProfilerMarker _tickMarker = new("LocalHitFeedback.Tick");
 
-        private readonly ClientManager _clientManager;
+        private readonly CharacterRoster _roster;
         private readonly TimeManager _timeManager;
         private readonly HitCameraShake _cameraShake;
-        private readonly Dictionary<int, HitTarget> _targets = new(CharacterCapacity);
-        private PlayerCharacter _ownedCharacter;
-        private CombatActionTracker _ownedActions;
-        private CharacterAnimationView _ownedAnimation;
+        private CombatActionTracker _myActions;
+        private CharacterAnimationView _myAnimation;
         private DealtHitDetector _dealtHits;
 
-        public LocalHitFeedback(ClientManager clientManager, HitCameraShake cameraShake)
+        public LocalHitFeedback(CharacterRoster roster, TimeManager timeManager, HitCameraShake cameraShake)
         {
-            _clientManager = clientManager;
-            _timeManager = clientManager.NetworkManager.TimeManager;
+            _roster = roster;
+            _timeManager = timeManager;
             _cameraShake = cameraShake;
 
             _timeManager.OnTick += OnTimeManagerTick;
-            _clientManager.Objects.OnSpawnedAdd += OnClientObjectsSpawnedAdd;
-            _clientManager.Objects.OnSpawnedRemove += OnClientObjectsSpawnedRemove;
-            _clientManager.Objects.OnSpawnedClear += OnClientObjectsSpawnedClear;
+            _roster.CharacterJoined += OnRosterCharacterJoined;
+            _roster.CharacterLeft += OnRosterCharacterLeft;
+            _roster.CharacterHealthChanged += OnRosterCharacterHealthChanged;
         }
 
         public void Dispose()
         {
             _timeManager.OnTick -= OnTimeManagerTick;
-            _clientManager.Objects.OnSpawnedAdd -= OnClientObjectsSpawnedAdd;
-            _clientManager.Objects.OnSpawnedRemove -= OnClientObjectsSpawnedRemove;
-            _clientManager.Objects.OnSpawnedClear -= OnClientObjectsSpawnedClear;
-            ForgetCharacters();
-        }
-
-        /// <summary>Tells the feedback that the health of another character changed.</summary>
-        public void ReportHealthChange(int targetId, HealthChange change)
-        {
-            if (!change.IsDamage || _ownedCharacter == null)
-            {
-                return;
-            }
-
-            uint roundTripTicks = _timeManager.TimeToTicks(_timeManager.RoundTripTime / MillisecondsPerSecond);
-            if (_dealtHits.TryClaimHit(targetId, _timeManager.LocalTick, roundTripTicks + AnswerMarginTicks))
-            {
-                _ownedAnimation.HoldPose(change);
-                _cameraShake.ShakeHitDealt(change);
-            }
+            _roster.CharacterJoined -= OnRosterCharacterJoined;
+            _roster.CharacterLeft -= OnRosterCharacterLeft;
+            _roster.CharacterHealthChanged -= OnRosterCharacterHealthChanged;
         }
 
         private void OnTimeManagerTick()
         {
-            if (_ownedCharacter == null)
+            PlayerCharacter mine = _roster.Mine;
+            if (mine == null)
             {
                 return;
             }
 
-            CombatTimeline action = _ownedActions.GetTimeline();
+            CombatTimeline action = _myActions.GetTimeline();
             if (action.State != CombatActionState.Active)
             {
                 return;
@@ -91,85 +67,57 @@ namespace ProjectS.Client.Combat
 
             using (_tickMarker.Auto())
             {
-                var pose = new Pose(_ownedCharacter.transform.position, _ownedActions.AttackAim);
+                var pose = new Pose(mine.transform.position, _myActions.AttackAim);
                 var swing = new ShownSwing(action.LastAttackStartTick, _timeManager.LocalTick, pose);
-                foreach (HitTarget target in _targets.Values)
+                IReadOnlyList<RosterMember> others = _roster.Others;
+                for (int i = 0; i < others.Count; i++)
                 {
-                    _dealtHits.SeeTarget(swing, target.Id, target.Character.Movement.Graphic.position);
+                    _dealtHits.SeeTarget(swing, others[i].Id, others[i].Character.Movement.Graphic.position);
                 }
             }
         }
 
-        // FishNet sets the owner before it raises this, but marks the object as client-initialized only afterwards,
-        // so ownership is read from Owner.IsLocalClient rather than IsOwner.
-        private void OnClientObjectsSpawnedAdd(int objectId, NetworkObject spawned)
+        private void OnRosterCharacterJoined(RosterMember member)
         {
-            if (!spawned.TryGetComponent(out PlayerCharacter character))
+            if (member.IsMine)
+            {
+                _myActions = member.Character.GetComponent<CombatActionTracker>();
+                _myAnimation = member.Character.GetComponent<CharacterAnimationView>();
+                _dealtHits = new DealtHitDetector(member.Character.GetComponent<SwingView>().GetFootprint());
+            }
+        }
+
+        private void OnRosterCharacterLeft(RosterMember member)
+        {
+            _dealtHits?.Forget(member.Id);
+        }
+
+        private void OnRosterCharacterHealthChanged(MemberHealthChange changed)
+        {
+            if (!changed.Change.IsDamage)
             {
                 return;
             }
 
-            if (spawned.Owner.IsLocalClient)
+            if (changed.Member.IsMine)
             {
-                _ownedCharacter = character;
-                _ownedActions = character.GetComponent<CombatActionTracker>();
-                _ownedAnimation = character.GetComponent<CharacterAnimationView>();
-                _dealtHits = new DealtHitDetector(character.GetComponent<SwingView>().GetFootprint());
-                _ownedCharacter.Health.HealthChanged += OnOwnedCharacterHealthChanged;
-                return;
+                _cameraShake.ShakeHitTaken(changed.Change);
             }
-
-            _targets[objectId] = new HitTarget(objectId, character, this);
-        }
-
-        private void OnOwnedCharacterHealthChanged(HealthChange change)
-        {
-            if (change.IsDamage)
+            else if (_roster.Mine != null)
             {
-                _cameraShake.ShakeHitTaken(change);
+                ShowIfDealtByMe(changed);
             }
         }
 
-        private void OnClientObjectsSpawnedRemove(int objectId, NetworkObject removed)
+        private void ShowIfDealtByMe(MemberHealthChange changed)
         {
-            if (_ownedCharacter != null && removed.gameObject == _ownedCharacter.gameObject)
+            uint roundTripTicks = _timeManager.TimeToTicks(_timeManager.RoundTripTime / MillisecondsPerSecond);
+            uint answerTicks = roundTripTicks + AnswerMarginTicks;
+            if (_dealtHits.TryClaimHit(changed.Member.Id, _timeManager.LocalTick, answerTicks))
             {
-                ForgetOwnedCharacter();
+                _myAnimation.HoldPose(changed.Change);
+                _cameraShake.ShakeHitDealt(changed.Change);
             }
-
-            if (_targets.Remove(objectId, out HitTarget target))
-            {
-                target.Dispose();
-                _dealtHits?.Forget(objectId);
-            }
-        }
-
-        private void OnClientObjectsSpawnedClear()
-        {
-            ForgetCharacters();
-        }
-
-        private void ForgetCharacters()
-        {
-            ForgetOwnedCharacter();
-            foreach (HitTarget target in _targets.Values)
-            {
-                target.Dispose();
-            }
-
-            _targets.Clear();
-        }
-
-        private void ForgetOwnedCharacter()
-        {
-            if (_ownedCharacter == null)
-            {
-                return;
-            }
-
-            _ownedCharacter.Health.HealthChanged -= OnOwnedCharacterHealthChanged;
-            _ownedCharacter = null;
-            _dealtHits = null;
         }
     }
 }
