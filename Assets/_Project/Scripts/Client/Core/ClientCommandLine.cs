@@ -20,6 +20,7 @@ namespace ProjectS.Client.Core
         private const string BotEngageMetersArgument = "-botEngageMeters";
         private const string BotReachMetersArgument = "-botReachMeters";
         private const string BotDodgeChanceArgument = "-botDodgeChance";
+        private const string BotJumpChanceArgument = "-botJumpChance";
         private const string BotWanderMetersArgument = "-botWanderMeters";
 
         private ClientCommandLine(string address, ushort port, BotSettings bot, string error)
@@ -57,6 +58,7 @@ namespace ProjectS.Client.Core
                 reader.ReadPositive(BotEngageMetersArgument, BotSettings.DefaultEngageMeters),
                 reader.ReadPositive(BotReachMetersArgument, BotSettings.DefaultReachMeters),
                 reader.ReadChance(BotDodgeChanceArgument, BotSettings.DefaultDodgeChance),
+                reader.ReadChance(BotJumpChanceArgument, BotSettings.DefaultJumpChance),
                 reader.ReadPositive(BotWanderMetersArgument, BotSettings.DefaultWanderMeters)
             );
 

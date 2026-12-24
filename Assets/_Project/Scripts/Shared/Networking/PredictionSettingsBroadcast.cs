@@ -15,6 +15,12 @@ namespace ProjectS.Shared.Networking
         /// <summary>The running speed at full input, in meters per second.</summary>
         public float MovementSpeedMetersPerSecond;
 
+        /// <summary>How far above the ground a jump peaks, in meters.</summary>
+        public float JumpHeightMeters;
+
+        /// <summary>The ticks from a jump's takeoff to its landing, as the server converted them from its config.</summary>
+        public uint JumpAirTimeTicks;
+
         /// <summary>The basic attack's windup, in ticks, as the server converted it from its config.</summary>
         public uint AttackWindupTicks;
 
@@ -43,6 +49,8 @@ namespace ProjectS.Shared.Networking
         public PredictionSettingsBroadcast(MovementSettings movement, AttackTimings attack, DodgeDefinition dodge)
         {
             MovementSpeedMetersPerSecond = movement.SpeedMetersPerSecond;
+            JumpHeightMeters = movement.Jump.HeightMeters;
+            JumpAirTimeTicks = movement.Jump.AirTimeTicks;
             AttackWindupTicks = attack.WindupTicks;
             AttackActiveTicks = attack.ActiveTicks;
             AttackRecoveryTicks = attack.RecoveryTicks;
@@ -54,13 +62,14 @@ namespace ProjectS.Shared.Networking
 
         /// <summary>Gets the movement settings a client predicts with.</summary>
         /// <returns>
-        /// The server's speed. The displacement check runs on the server only, so the tolerance is the minimum.
+        /// The server's speed and jump. The displacement check runs on the server only, so the tolerance is the minimum.
         /// </returns>
         public readonly MovementSettings ToMovementSettings()
         {
             return new MovementSettings(
                 MovementSpeedMetersPerSecond,
-                MovementSettings.MinimumDisplacementToleranceRatio
+                MovementSettings.MinimumDisplacementToleranceRatio,
+                new JumpDefinition(JumpHeightMeters, JumpAirTimeTicks)
             );
         }
 

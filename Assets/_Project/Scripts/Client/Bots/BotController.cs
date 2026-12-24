@@ -82,6 +82,7 @@ namespace ProjectS.Client.Bots
                 var situation = new BotSituation(
                     tick,
                     ToGround(_ownedCharacter),
+                    _ownedCharacter.Movement.Phase,
                     _ownedCharacter.Health.Current,
                     _otherPositions
                 );

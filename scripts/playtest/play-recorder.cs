@@ -50,11 +50,23 @@ public sealed class PlayRecorder : MonoBehaviour
     private Animator _animator, _otherAnimator;
     private AudioSource _audio, _otherAudio;
     private float _nextShot;
-    // Compiling this file freezes the Editor for most of a second, so the scenario starts once that has passed; the report
+    private float _jumpAt = -1f;
+    private Vector3? _runTarget;
+    private bool _isForging;
+    // Compiling this file freezes the Editor for most of a second, and its client then needs up to two more to catch up with
+    // the server, so the scenario starts once that has passed; the report
     // leaves out the frames before it (settleSeconds in report.mjs).
-    private const float SettleSeconds = 1.5f;
+    private const float SettleSeconds = 3f;
     // One swing in this many is made at nothing in the chase, to prove that only a hit is felt.
     private const int SwingsPerMiss = 4;
+    private const float KeySeconds = 0.08f;
+
+    // The jump scenario, in seconds: jumps on the spot, jumps out of a run, then a dodge in every jump and one after it.
+    // From AirSwingsFrom it fights with swings that open in the air, and at the end it cheats.
+    private static readonly float[] StandingJumps = { 1f, 2.2f, 3.4f, 4.6f, 5.8f }, RunningJumps = { 7.6f, 8.8f, 10f, 11.2f, 12.4f }, DodgedJumps = { 14.5f, 16.5f, 18.5f, 20.5f, 22.5f };
+    private const float AirDodgeSeconds = 0.3f, GroundDodgeSeconds = 1.1f, AirSwingsFrom = 24.5f, ForgingFrom = 50f, JumpScenarioSeconds = 52.5f;
+    // After the attack press: the jump peaks about when the basic attack's hitbox opens.
+    private const float AirSwingJumpSeconds = 0.2f;
 
     // Reaction times to try, in seconds after the swing appears; -1 does not dodge, to prove the swing would have hit.
     private static readonly float[] Delays = { 0f, 0.1f, 0.2f, 0.25f, 0.3f, 0.35f, -1f };
@@ -70,7 +82,7 @@ public sealed class PlayRecorder : MonoBehaviour
         _brain = _camera.GetComponent<CinemachineBrain>();
         _t0 = Time.realtimeSinceStartup;
         Application.onBeforeRender += Record;
-        _frames.AppendLine("t,dt,tick,rootX,rootZ,rootYaw,grX,grZ,grYaw,camX,camZ,camYaw,keys,oRootX,oRootZ,oGrX,oGrZ,hp,ohp,rtt,grY,lfX,lfY,lfZ,rfX,rfY,rfZ,blade,slash,pose,oPose,shake,sound,oSound");
+        _frames.AppendLine("t,dt,tick,rootX,rootZ,rootYaw,grX,grZ,grYaw,camX,camZ,camYaw,keys,oRootX,oRootZ,oGrX,oGrZ,hp,ohp,rtt,grY,lfX,lfY,lfZ,rfX,rfY,rfZ,blade,slash,pose,oPose,shake,sound,oSound,oGrY,jump,oJump");
     }
 
     private void OnDestroy()
@@ -149,11 +161,12 @@ public sealed class PlayRecorder : MonoBehaviour
         if (Scenario == "move") Move(_scenarioTime);
         else if (Scenario == "chase") button = Chase();
         else if (Scenario == "dodge") Dodge();
+        else if (Scenario == "jump") button = Jump(_scenarioTime);
         else button = Shots();
         if (button != _button) { _button = button; if (button) Log("press.attack"); }
         InputSystem.QueueStateEvent(_keyboard, new KeyboardState(new List<Key>(_keys).ToArray()));
         InputSystem.QueueStateEvent(_mouse, new MouseState { delta = _look, buttons = (ushort)(_button ? 1 : 0) });
-        float limit = Scenario == "move" ? 22f : Scenario == "shots" ? 6f : Scenario == "dodge" ? 75f : 50f;
+        float limit = Scenario == "move" ? 22f : Scenario == "jump" ? JumpScenarioSeconds : Scenario == "shots" ? 6f : Scenario == "dodge" ? 75f : 50f;
         if (_scenarioTime > limit) Finish();
     }
 
@@ -167,7 +180,7 @@ public sealed class PlayRecorder : MonoBehaviour
         Set(Key.D, strafe && right);
         Set(Key.A, strafe && !right);
         Set(Key.S, s > 19 && s < 21);
-        Set(Key.Space, (s > 11 && s < 11.1f) || (s > 12.6f && s < 12.7f));
+        Set(Key.LeftShift, (s > 11 && s < 11.1f) || (s > 12.6f && s < 12.7f));
         if (s > 15 && s < 17) _look.x = 900f * Time.unscaledDeltaTime;
     }
 
@@ -203,8 +216,73 @@ public sealed class PlayRecorder : MonoBehaviour
     {
         AimAt(_other.Movement.Graphic.position);
         bool press = _pressAt > 0f && Time.unscaledTime >= _pressAt;
-        Set(Key.Space, press);
+        Set(Key.LeftShift, press);
         if (press) _pressAt = -1f;
+    }
+
+    private bool Jump(float s)
+    {
+        if (s >= ForgingFrom) { Forge(); return false; }
+        if (s >= AirSwingsFrom) return AirSwing();
+        // The pillars stand between multiples of 12 m, so a run along one of those has nothing in its way.
+        Vector3 start = _me.Movement.Graphic.position;
+        _runTarget ??= new Vector3(start.x > 0f ? -28f : 28f, start.y, Mathf.Round(start.z / 12f) * 12f);
+        AimAt(_runTarget.Value);
+        Set(Key.W, s > 7f && s < 13.4f);
+        Press(Key.Space, "press.jump.standing", s, StandingJumps, 0f);
+        Press(Key.Space, "press.jump.running", s, RunningJumps, 0f);
+        Press(Key.Space, "press.jump.dodged", s, DodgedJumps, 0f);
+        Press(Key.LeftShift, "press.dodge.air", s, DodgedJumps, AirDodgeSeconds);
+        Press(Key.LeftShift, "press.dodge.ground", s, DodgedJumps, GroundDodgeSeconds);
+        return false;
+    }
+
+    // Holds a key for a moment at each time, moved by an offset, and logs the press. It leaves the key alone at other times.
+    private void Press(Key key, string name, float s, float[] times, float offset)
+    {
+        foreach (float time in times)
+        {
+            float since = s - time - offset;
+            if (since >= 0f && since < KeySeconds && !_keys.Contains(key)) { Log(name); Set(key, true); }
+            else if (since >= KeySeconds && since < 0.5f) Set(key, false);
+        }
+    }
+
+    // The chase again, with a jump under every swing so that its hitbox opens in mid-air.
+    private bool AirSwing()
+    {
+        bool attack = Chase();
+        // The hitbox opens in front of the character, so a person steps back from an opponent that stands against them.
+        Set(Key.S, Vector3.Distance(_other.Movement.Graphic.position, _me.Movement.Graphic.position) < 1.5f);
+        if (attack) _jumpAt = Time.unscaledTime + AirSwingJumpSeconds;
+        Set(Key.Space, _jumpAt > 0f && Time.unscaledTime >= _jumpAt && Time.unscaledTime < _jumpAt + KeySeconds);
+        return attack;
+    }
+
+    // A cheating client: it asks for a jump on every tick, past the check that drops the ones the server would refuse.
+    private void Forge()
+    {
+        if (_isForging) return;
+        _isForging = true;
+        _keys.Clear();
+        Log("server.rejections." + CountRejections());
+        _me.Movement.SetInputProvider(new JumpEveryTick());
+        Log("forge.start");
+    }
+
+    private int CountRejections()
+    {
+        // The server still writes to its log.
+        using var log = new StreamReader(new FileStream($"Logs/playtest/{Scenario}/server.log", FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        int count = 0;
+        while (log.ReadLine() is { } line) if (line.Contains("Rejected ")) count++;
+        return count;
+    }
+
+    private sealed class JumpEveryTick : ICharacterInputProvider
+    {
+        public MoveRequest GetMoveRequest() => new MoveRequest(0, 0, 0).WithJump();
+        public bool TryConsumeAttackPress() => false;
     }
 
     private bool Shots()
@@ -229,11 +307,18 @@ public sealed class PlayRecorder : MonoBehaviour
         if (_finished || _me == null || _other == null) return;
         Vector3 lf = _leftFoot.position, rf = _rightFoot.position;
         Vector3 r = _me.transform.position, g = _me.Movement.Graphic.position, c = _camera.transform.position, o = _other.transform.position, og = _other.Movement.Graphic.position;
-        _frames.AppendFormat(CultureInfo.InvariantCulture, "{0:F5},{1:F5},{2},{3:F4},{4:F4},{5:F2},{6:F4},{7:F4},{8:F2},{9:F4},{10:F4},{11:F2},{12},{13:F4},{14:F4},{15:F4},{16:F4},{17},{18},{19},{20:F4},{21:F4},{22:F4},{23:F4},{24:F4},{25:F4},{26:F4},{27:F2},{28},{29:F2},{30:F2},{31:F5},{32},{33}\n",
+        _frames.AppendFormat(CultureInfo.InvariantCulture, "{0:F5},{1:F5},{2},{3:F4},{4:F4},{5:F2},{6:F4},{7:F4},{8:F2},{9:F4},{10:F4},{11:F2},{12},{13:F4},{14:F4},{15:F4},{16:F4},{17},{18},{19},{20:F4},{21:F4},{22:F4},{23:F4},{24:F4},{25:F4},{26:F4},{27:F2},{28},{29:F2},{30:F2},{31:F5},{32},{33},{34:F4},{35},{36}\n",
             Time.realtimeSinceStartup - _t0, Time.unscaledDeltaTime, _nm.TimeManager.LocalTick, r.x, r.z, _me.transform.eulerAngles.y, g.x, g.z, _me.Movement.Graphic.eulerAngles.y,
             c.x, c.z, _camera.transform.eulerAngles.y, string.Join("+", _keys), o.x, o.z, og.x, og.z, _me.Health.Current, _other.Health.Current, _nm.TimeManager.RoundTripTime,
             g.y, lf.x, lf.y, lf.z, rf.x, rf.y, rf.z, BladeBearing(), _slash.enabled ? 1 : 0,
-            _animator.speed, _otherAnimator.speed, ShakeMeters(), _audio.isPlaying ? 1 : 0, _otherAudio.isPlaying ? 1 : 0);
+            _animator.speed, _otherAnimator.speed, ShakeMeters(), _audio.isPlaying ? 1 : 0, _otherAudio.isPlaying ? 1 : 0, og.y, ShowsJump(_animator), ShowsJump(_otherAnimator));
+    }
+
+    // Whether the legs show the jump, or are on their way into it.
+    private static int ShowsJump(Animator animator)
+    {
+        AnimatorStateInfo body = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
+        return body.IsName("Jump") ? 1 : 0;
     }
 
     // How far the camera is from where it orbits to: what a shake moves it by.

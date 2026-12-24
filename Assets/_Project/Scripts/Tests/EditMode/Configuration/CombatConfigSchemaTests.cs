@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -165,14 +166,16 @@ namespace ProjectS.Tests.EditMode.Configuration
             return attack.WindupMilliseconds + attack.ActiveMilliseconds + attack.RecoveryMilliseconds;
         }
 
-        // A key's first appearance in the file is the one replaced. The basic attack comes before the dodge, so a name
+        // A key's first appearance in the Combat section is the one replaced: Movement.Jump has a HeightMeters of its own,
+        // before it. The basic attack comes before the dodge, so a name
         // both sections use (CooldownMilliseconds) reaches the basic attack's; the dodge's go through
         // CommittedTextWithDodge.
         private static string CommittedTextWith(string field, int value)
         {
             string text = File.ReadAllText(CommittedFilePath);
             string replacement = $"\"{field}\": {value.ToString(CultureInfo.InvariantCulture)}";
-            return new Regex(ValuePattern(field)).Replace(text, replacement, 1);
+            int combat = text.IndexOf("\"Combat\"", StringComparison.Ordinal);
+            return new Regex(ValuePattern(field)).Replace(text, replacement, 1, combat);
         }
 
         private static string CommittedTextWithDodge(string field, string value)

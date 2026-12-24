@@ -6,7 +6,7 @@ namespace ProjectS.Client.Input
 {
     /// <summary>
     /// The local player's input: the Move action, read relative to where the camera looks, the camera's yaw as the
-    /// aim yaw, and the presses of the Attack and Dodge actions. The Look action turns the camera (its Cinemachine
+    /// aim yaw, and the presses of the Attack, Dodge and Jump actions. The Look action turns the camera (its Cinemachine
     /// input controller reads it), so the mouse turns the character through the aim yaw.
     /// </summary>
     public sealed class PlayerInputSource : MonoBehaviour, ICharacterInputProvider
@@ -20,8 +20,12 @@ namespace ProjectS.Client.Input
         private InputActionReference _attackAction;
 
         [SerializeField]
-        [Tooltip("The Player/Dodge action of InputSystemActions: the space bar, a placeholder until M1's controls.")]
+        [Tooltip("The Player/Dodge action of InputSystemActions: either Shift key.")]
         private InputActionReference _dodgeAction;
+
+        [SerializeField]
+        [Tooltip("The Player/Jump action of InputSystemActions: the space bar or the gamepad's south button.")]
+        private InputActionReference _jumpAction;
 
         [SerializeField]
         [Tooltip("The camera the player looks through (Main Camera); its yaw is the aim yaw.")]
@@ -29,12 +33,14 @@ namespace ProjectS.Client.Input
 
         private bool _isAttackPressPending;
         private bool _isDodgePressPending;
+        private bool _isJumpPressPending;
 
         private void OnEnable()
         {
             _moveAction.action.Enable();
             _attackAction.action.Enable();
             _dodgeAction.action.Enable();
+            _jumpAction.action.Enable();
         }
 
         // Frames outnumber network ticks, so a press is kept until the next tick takes it instead of being missed.
@@ -45,10 +51,15 @@ namespace ProjectS.Client.Input
                 _isAttackPressPending = true;
             }
 
-            // A held key is one press: only the frame it goes down counts, so holding it does not repeat the dodge.
+            // A held key is one press: only the frame it goes down counts, so holding it repeats neither dodge nor jump.
             if (_dodgeAction.action.WasPressedThisFrame())
             {
                 _isDodgePressPending = true;
+            }
+
+            if (_jumpAction.action.WasPressedThisFrame())
+            {
+                _isJumpPressPending = true;
             }
         }
 
@@ -57,8 +68,10 @@ namespace ProjectS.Client.Input
             _moveAction.action.Disable();
             _attackAction.action.Disable();
             _dodgeAction.action.Disable();
+            _jumpAction.action.Disable();
             _isAttackPressPending = false;
             _isDodgePressPending = false;
+            _isJumpPressPending = false;
         }
 
         public MoveRequest GetMoveRequest()
@@ -71,9 +84,11 @@ namespace ProjectS.Client.Input
                 aimYawDegrees
             );
 
-            bool wasDodgePressed = _isDodgePressPending;
+            request = _isDodgePressPending ? request.WithDodge() : request;
+            request = _isJumpPressPending ? request.WithJump() : request;
             _isDodgePressPending = false;
-            return wasDodgePressed ? request.WithDodge() : request;
+            _isJumpPressPending = false;
+            return request;
         }
 
         public bool TryConsumeAttackPress()

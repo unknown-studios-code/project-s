@@ -31,6 +31,8 @@ namespace ProjectS.Server.Configuration
         private const string ToleranceKey =
             nameof(ServerConfig.Movement) + "." + nameof(MovementConfig.DisplacementToleranceRatio);
 
+        private const string JumpKey = nameof(ServerConfig.Movement) + "." + nameof(MovementConfig.Jump) + ".";
+
         // The RollbackManager keeps 1.25 s of collider history and rewinds its interpolation ticks on top of the view,
         // so the view itself stays within a second.
         private const int MaximumRewindLimitMilliseconds = 1000;
@@ -51,6 +53,7 @@ namespace ProjectS.Server.Configuration
         {
             ValidateNetwork(config.Network, errors);
             ValidateMovement(config.Movement, errors);
+            ValidateJump(config.Movement.Jump, errors);
             ValidateCombat(config.Combat, errors);
             ValidateBasicAttackTimings(config.Combat.BasicAttack, errors);
             ValidateBasicAttackHits(config.Combat.BasicAttack, errors);
@@ -88,6 +91,16 @@ namespace ProjectS.Server.Configuration
             {
                 errors.Add(OutOfRange(ToleranceKey, movement.DisplacementToleranceRatio, "at least 1"));
             }
+        }
+
+        private static void ValidateJump(JumpConfig jump, ICollection<string> errors)
+        {
+            if (jump.HeightMeters <= 0f)
+            {
+                errors.Add(OutOfRange(JumpKey + nameof(JumpConfig.HeightMeters), jump.HeightMeters, GreaterThanZero));
+            }
+
+            AddIfNotPositive(JumpKey + nameof(JumpConfig.AirTimeMilliseconds), jump.AirTimeMilliseconds, errors);
         }
 
         private static void ValidateCombat(CombatConfig combat, ICollection<string> errors)

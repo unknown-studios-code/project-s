@@ -22,6 +22,9 @@ namespace ProjectS.Client.Bots
 
         public const float DefaultDodgeChance = 0.05f;
 
+        /// <summary>Bots stay on the ground unless asked, so load tests stay comparable with the earlier ones.</summary>
+        public const float DefaultJumpChance = 0f;
+
         public const float DefaultWanderMeters = 20f;
 
         public BotSettings(
@@ -31,6 +34,7 @@ namespace ProjectS.Client.Bots
             float engageMeters,
             float reachMeters,
             float dodgeChance,
+            float jumpChance,
             float wanderMeters
         )
         {
@@ -40,6 +44,7 @@ namespace ProjectS.Client.Bots
             EngageMeters = engageMeters;
             ReachMeters = reachMeters;
             DodgeChance = dodgeChance;
+            JumpChance = jumpChance;
             WanderMeters = wanderMeters;
         }
 
@@ -62,6 +67,9 @@ namespace ProjectS.Client.Bots
 
         /// <summary>Gets the chance, from 0 to 1, that a decision with nothing else to do dodges.</summary>
         public float DodgeChance { get; }
+
+        /// <summary>Gets the chance, from 0 to 1, that a decision with nothing else to do jumps.</summary>
+        public float JumpChance { get; }
 
         /// <summary>
         /// Gets the radius around the arena's center, in meters, that a bot with nobody near wanders in.

@@ -4,7 +4,8 @@ namespace ProjectS.Shared.Characters
 {
     /// <summary>
     /// Runs the server's checks on a received <see cref="MoveRequest"/> in the order that lets a refused request
-    /// change nothing: the input first, then the dodge, because an accepted dodge starts at once on the server.
+    /// change nothing: the input first, then the jump, and the dodge last, because an accepted dodge starts at once on
+    /// the server.
     /// </summary>
     internal readonly struct MoveRequestChecker
     {
@@ -23,7 +24,8 @@ namespace ProjectS.Shared.Characters
         /// <param name="currentYaw">The yaw the character faces now, kept when the input is refused.</param>
         /// <returns>
         /// A request that holds still when the input is refused; otherwise the request, whose
-        /// <see cref="MoveRequest.IsDodgePressed"/> stays true only when the dodge started.
+        /// <see cref="MoveRequest.IsDodgePressed"/> stays true only when the dodge started, and whose
+        /// <see cref="MoveRequest.IsJumpPressed"/> stays true only when the jump may start.
         /// </returns>
         public MoveRequest GetAcceptedRequest(MovementTick tick, MoveRequest request, ushort currentYaw)
         {
@@ -32,7 +34,9 @@ namespace ProjectS.Shared.Characters
                 return new MoveRequest(0, 0, currentYaw);
             }
 
-            return request.IsDodgePressed && !_dodgeValidator.TryStartDodge(tick) ? request.WithoutDodge() : request;
+            bool isJumpRefused = request.IsJumpPressed && !_movementValidator.ValidateJump(tick).IsAllowed;
+            MoveRequest accepted = isJumpRefused ? request.WithoutJump() : request;
+            return accepted.IsDodgePressed && !_dodgeValidator.TryStartDodge(tick) ? accepted.WithoutDodge() : accepted;
         }
     }
 }

@@ -93,6 +93,7 @@ namespace ProjectS.Tests.EditMode.Characters
 
         [TestCase(0, "Locomotion")]
         [TestCase(0, "Dodge")]
+        [TestCase(0, "Jump")]
         [TestCase(0, "Death")]
         [TestCase(StandingSwingLayer, "Swing")]
         [TestCase(StandingSwingLayer, "Empty")]

@@ -6,6 +6,7 @@ using ProjectS.Server.Characters;
 using ProjectS.Server.Combat;
 using ProjectS.Server.Core;
 using ProjectS.Shared.Characters;
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 using ProjectS.Tests.EditMode.Fakes;
 using UnityEngine;
@@ -194,7 +195,9 @@ namespace ProjectS.Tests.EditMode.Combat
             TakeSnapshot();
 
             // WHEN
-            bool hasStarted = _validator.TryStartDodge(new MovementTick(_dodger, ServerTick + 20, Replay));
+            bool hasStarted = _validator.TryStartDodge(
+                new MovementTick(_dodger, ServerTick + 20, Replay, MovementPhase.Grounded)
+            );
 
             // THEN
             Assert.That(
@@ -204,9 +207,33 @@ namespace ProjectS.Tests.EditMode.Combat
             );
         }
 
+        [Test]
+        public void TryStartDodge_InTheAir_IsRejectedAndLoggedAndChangesNothing()
+        {
+            // GIVEN
+            AddCharacter(_dodger, FullHealth);
+            var tick = new MovementTick(_dodger, ServerTick, ReceivedInput, MovementPhase.Airborne);
+
+            // WHEN
+            bool hasStarted = _validator.TryStartDodge(tick);
+
+            // THEN
+            Assert.That(hasStarted, Is.False, "A dodge in the air must be refused, whatever the client sent.");
+            Assert.That(
+                _rejectionLogger.Rejections.Single().Reason,
+                Is.EqualTo(nameof(DodgeCheck.Airborne)),
+                "The refusal must be logged once, with its reason."
+            );
+            Assert.That(
+                _combatants.GetTimeline(_dodger).HasDodged,
+                Is.False,
+                "A refused dodge must neither protect the character nor start its cooldown."
+            );
+        }
+
         private static MovementTick Tick(uint serverTick)
         {
-            return new MovementTick(_dodger, serverTick, ReceivedInput);
+            return new MovementTick(_dodger, serverTick, ReceivedInput, MovementPhase.Grounded);
         }
 
         private FakeDamageable AddCharacter(CharacterId character, int health)

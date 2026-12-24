@@ -12,7 +12,9 @@ namespace ProjectS.Tests.EditMode.Characters
         private const float LimitMeters = SpeedMetersPerSecond * TickDeltaSeconds * ToleranceRatio;
         private const float Tolerance = 1e-6f;
 
-        private static readonly MovementRules _rules = new(new MovementSettings(SpeedMetersPerSecond, ToleranceRatio));
+        private static readonly MovementRules _rules = new(
+            new MovementSettings(SpeedMetersPerSecond, ToleranceRatio, default)
+        );
 
         // A 4 m dash over 11 ticks: about 0.36 m per tick, twice the running limit.
         private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, 11, 4f));

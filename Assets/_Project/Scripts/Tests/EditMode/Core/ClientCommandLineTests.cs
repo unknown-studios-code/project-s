@@ -107,6 +107,8 @@ namespace ProjectS.Tests.EditMode.Core
                 "0.25",
                 "-botWanderMeters",
                 "12",
+                "-botJumpChance",
+                "0.5",
             };
 
             // WHEN
@@ -120,9 +122,9 @@ namespace ProjectS.Tests.EditMode.Core
                 "Each -bot argument must replace its default, read with a dot as the decimal separator."
             );
             Assert.That(
-                (bot.DodgeChance, bot.WanderMeters),
-                Is.EqualTo((0.25f, 12f)),
-                "-botDodgeChance and -botWanderMeters must replace their defaults."
+                (bot.DodgeChance, bot.WanderMeters, bot.JumpChance),
+                Is.EqualTo((0.25f, 12f, 0.5f)),
+                "-botDodgeChance, -botWanderMeters and -botJumpChance must replace their defaults."
             );
         }
 

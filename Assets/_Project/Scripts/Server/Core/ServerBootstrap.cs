@@ -126,7 +126,7 @@ namespace ProjectS.Server.Core
 
         private void CreateMovementHandlers(MovementConfig movement)
         {
-            MovementSettings settings = movement.ToSettings();
+            MovementSettings settings = movement.ToSettings(_networkManager.TimeManager.TickRate);
             _movementRules = new MovementRules(settings);
             _movementValidator = new MovementValidator(
                 _movementRules,
@@ -141,7 +141,7 @@ namespace ProjectS.Server.Core
             AttackTimings attackTimings = _config.Combat.BasicAttack.ToTimings(_networkManager.TimeManager.TickRate);
             _predictionSettingsSender = new PredictionSettingsSender(
                 _networkManager.ServerManager,
-                _config.Movement.ToSettings(),
+                _config.Movement.ToSettings(_networkManager.TimeManager.TickRate),
                 attackTimings,
                 _dodgeRules.Definition
             );

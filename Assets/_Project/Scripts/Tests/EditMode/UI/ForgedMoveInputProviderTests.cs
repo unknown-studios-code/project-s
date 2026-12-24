@@ -9,7 +9,7 @@ namespace ProjectS.Tests.EditMode.UI
     public class ForgedMoveInputProviderTests
     {
         private static readonly MoveRequest _realRequest = new(10, -20, 1234);
-        private static readonly MovementRules _rules = new(new MovementSettings(5f, 1.1f));
+        private static readonly MovementRules _rules = new(new MovementSettings(5f, 1.1f, default));
 
         [Test]
         public void GetMoveRequest_ForgedMoveQueued_IsRejectedByTheServerRules()

@@ -1,5 +1,7 @@
 using ProjectS.Client.Combat;
+using ProjectS.Shared.Characters;
 using ProjectS.Shared.Combat;
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 using Unity.Profiling;
 using UnityEngine;
@@ -8,8 +10,8 @@ namespace ProjectS.Client.Characters
 {
     /// <summary>
     /// Shows what a character is doing with its body, and is the only thing that drives its Animator: the legs follow the
-    /// movement on screen, a swing and a dodge follow the server's timings tick by tick, a hit adds a flinch on top, and a
-    /// dead character falls and stays down until its respawn. The Animator decides nothing; its controller has no
+    /// movement on screen, a jump follows the body off the ground and back, a swing and a dodge follow the server's timings
+    /// tick by tick, a hit adds a flinch on top, and a dead character falls and stays down until its respawn. The Animator decides nothing; its controller has no
     /// transitions, and this view names each state it plays.
     /// </summary>
     /// <remarks>
@@ -27,11 +29,15 @@ namespace ProjectS.Client.Characters
         private const int HitLayer = 3;
 
         private const float DodgeBlendSeconds = 0.05f;
+        private const float JumpBlendSeconds = 0.06f;
         private const float LocomotionBlendSeconds = 0.12f;
         private const float DeathBlendSeconds = 0.08f;
         private const float SwingStartBlendSeconds = 0.06f;
         private const float SwingEndBlendSeconds = 0.12f;
         private const float HitBlendSeconds = 0.02f;
+
+        // How long the legs take to leave a standing swing for a jump, and to return to it on landing.
+        private const float StandingSwingBlendSeconds = 0.1f;
 
         // From here up the legs run and only the upper body swings; below it the whole body takes part.
         private const float RunningMetersPerSecond = 2f;
@@ -39,6 +45,7 @@ namespace ProjectS.Client.Characters
         private static readonly ProfilerMarker _updateMarker = new("CharacterAnimationView.Update");
         private static readonly int _locomotionState = Animator.StringToHash("Locomotion");
         private static readonly int _dodgeState = Animator.StringToHash("Dodge");
+        private static readonly int _jumpState = Animator.StringToHash("Jump");
         private static readonly int _deathState = Animator.StringToHash("Death");
         private static readonly int _swingState = Animator.StringToHash("Swing");
         private static readonly int _hitState = Animator.StringToHash("Hit");
@@ -47,6 +54,7 @@ namespace ProjectS.Client.Characters
         private static readonly int _velocityForwardId = Animator.StringToHash("VelocityForward");
         private static readonly int _swingTimeId = Animator.StringToHash("SwingTime");
         private static readonly int _dodgeTimeId = Animator.StringToHash("DodgeTime");
+        private static readonly int _jumpTimeId = Animator.StringToHash("JumpTime");
 
         [SerializeField]
         [Tooltip("The Animator on the character's smoothed graphic. It is off in the prefab; this view turns it on.")]
@@ -61,6 +69,10 @@ namespace ProjectS.Client.Characters
         private CharacterCombat _combat;
 
         [SerializeField]
+        [Tooltip("The CharacterMovement of this character, for its jumps.")]
+        private CharacterMovement _movement;
+
+        [SerializeField]
         [Tooltip("The CharacterHealth of this character, for its flinches and its death.")]
         private CharacterHealth _health;
 
@@ -72,9 +84,11 @@ namespace ProjectS.Client.Characters
 
         private Transform _graphic;
         private GroundVelocity _velocity;
+        private ShownJump _jump;
         private PoseHold _hold;
         private int _bodyState;
         private bool _isSwinging;
+        private float _standingSwingWeight;
 
         private void Awake()
         {
@@ -85,9 +99,11 @@ namespace ProjectS.Client.Characters
         {
             _health.HealthChanged += OnCharacterHealthChanged;
             _velocity = new GroundVelocity(_graphic.position);
+            _jump = new ShownJump(_graphic.position.y);
             _hold = new PoseHold(Time.time);
             _bodyState = _locomotionState;
             _isSwinging = false;
+            _standingSwingWeight = 1f;
             _animator.enabled = true;
         }
 
@@ -128,10 +144,27 @@ namespace ProjectS.Client.Characters
             Vector2 velocity = _velocity.GetRelativeTo(_graphic.eulerAngles.y);
             _animator.SetFloat(_velocityRightId, velocity.x);
             _animator.SetFloat(_velocityForwardId, velocity.y);
-            _animator.SetLayerWeight(
-                StandingSwingLayer,
-                1f - Mathf.Clamp01(velocity.magnitude / RunningMetersPerSecond)
-            );
+            ShowJump();
+
+            // In the air the legs belong to the jump, so a swing keeps to the upper body there as it does over a run.
+            float target = _jump.IsInAir ? 0f : 1f;
+            float maximumChange = Time.deltaTime / StandingSwingBlendSeconds;
+            _standingSwingWeight = Mathf.MoveTowards(_standingSwingWeight, target, maximumChange);
+            float standing = 1f - Mathf.Clamp01(velocity.magnitude / RunningMetersPerSecond);
+            _animator.SetLayerWeight(StandingSwingLayer, standing * _standingSwingWeight);
+        }
+
+        private void ShowJump()
+        {
+            bool isInAir = _movement.Phase == MovementPhase.Airborne;
+            _jump.MoveTo(_graphic.position.y, isInAir ? null : _movement.transform.position.y, Time.time);
+            if (_jump.IsInAir && _movement.Rules.HasValue)
+            {
+                double airTimeSeconds =
+                    _movement.Rules.Value.Jump.Definition.AirTimeTicks * _combat.TimeManager.TickDelta;
+                float shownSeconds = _jump.GetSecondsInAir(Time.time - _hold.LagSeconds);
+                _animator.SetFloat(_jumpTimeId, Mathf.Clamp01(shownSeconds / (float)airTimeSeconds));
+            }
         }
 
         private void ShowBody(CombatTimeline action)
@@ -145,6 +178,10 @@ namespace ProjectS.Client.Characters
                 float dodgeTicks = _combat.DodgeRules.Value.Definition.InvulnerabilityTicks;
                 _animator.SetFloat(_dodgeTimeId, GetShownTicksSince(action.LastDodgeStartTick) / dodgeTicks);
                 PlayBody(_dodgeState, DodgeBlendSeconds);
+            }
+            else if (_jump.IsInAir)
+            {
+                PlayBody(_jumpState, JumpBlendSeconds);
             }
             else
             {

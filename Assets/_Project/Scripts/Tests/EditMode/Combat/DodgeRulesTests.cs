@@ -1,5 +1,6 @@
 using System.Numerics;
 using NUnit.Framework;
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 
 namespace ProjectS.Tests.EditMode.Combat
@@ -24,7 +25,7 @@ namespace ProjectS.Tests.EditMode.Combat
             CombatTimeline dodged = _rules.StartDodge(default, StartTick);
 
             // WHEN
-            DodgeCheck check = _rules.CheckDodge(_rules.AdvanceTo(dodged, tick), tick);
+            DodgeCheck check = _rules.CheckDodge(_rules.AdvanceTo(dodged, tick), tick, MovementPhase.Grounded);
 
             // THEN
             Assert.That(
@@ -35,13 +36,26 @@ namespace ProjectS.Tests.EditMode.Combat
         }
 
         [Test]
+        public void CheckDodge_InTheAir_IsRefused()
+        {
+            // GIVEN
+            CombatTimeline fresh = default;
+
+            // WHEN
+            DodgeCheck check = _rules.CheckDodge(fresh, 0, MovementPhase.Airborne);
+
+            // THEN
+            Assert.That(check, Is.EqualTo(DodgeCheck.Airborne), "A dodge needs the ground (GDD, Combat).");
+        }
+
+        [Test]
         public void CheckDodge_NeverDodged_IsAllowedFromTheFirstTick()
         {
             // GIVEN
             CombatTimeline fresh = default;
 
             // WHEN
-            DodgeCheck check = _rules.CheckDodge(fresh, 0);
+            DodgeCheck check = _rules.CheckDodge(fresh, 0, MovementPhase.Grounded);
 
             // THEN
             Assert.That(check, Is.EqualTo(DodgeCheck.Allowed), "A character that never dodged is never on cooldown.");
@@ -55,7 +69,11 @@ namespace ProjectS.Tests.EditMode.Combat
             const uint activeTick = StartTick + 9;
 
             // WHEN
-            DodgeCheck check = _rules.CheckDodge(_attackRules.AdvanceTo(attacking, activeTick), activeTick);
+            DodgeCheck check = _rules.CheckDodge(
+                _attackRules.AdvanceTo(attacking, activeTick),
+                activeTick,
+                MovementPhase.Grounded
+            );
 
             // THEN
             Assert.That(

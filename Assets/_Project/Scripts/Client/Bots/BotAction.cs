@@ -11,5 +11,8 @@ namespace ProjectS.Client.Bots
 
         /// <summary>The bot presses Dodge.</summary>
         Dodge = 2,
+
+        /// <summary>The bot presses Jump.</summary>
+        Jump = 3,
     }
 }

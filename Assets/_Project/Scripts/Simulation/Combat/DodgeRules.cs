@@ -1,12 +1,13 @@
 using System;
 using System.Numerics;
+using ProjectS.Simulation.Characters;
 
 namespace ProjectS.Simulation.Combat
 {
     /// <summary>
     /// The rules of the dodge: when a character may start one, the tick its Dodge state ends, which hits it absorbs,
     /// and the dash it moves by (GDD, Combat: a dodge with about 300 to 400 ms of invulnerability, which cancels
-    /// Windup and Recovery but not Active). The server decides with them, and client prediction dashes and gates its
+    /// Windup and Recovery but not Active, and starts from the ground only). The server decides with them, and client prediction dashes and gates its
     /// presses with the same rules.
     /// </summary>
     /// <remarks>
@@ -69,13 +70,20 @@ namespace ProjectS.Simulation.Combat
         /// <see cref="AttackRules.AdvanceTo"/> and by <see cref="AdvanceTo"/>.
         /// </param>
         /// <param name="tick">The tick the dodge would start on.</param>
+        /// <param name="phase">How the character's body moves before that tick.</param>
         /// <returns>
-        /// <see cref="DodgeCheck.WrongState"/> when the state refuses dodge input (Active, or a dodge still running);
+        /// <see cref="DodgeCheck.Airborne"/> when the character is in the air; <see cref="DodgeCheck.WrongState"/>
+        /// when the state refuses dodge input (Active, or a dodge still running);
         /// <see cref="DodgeCheck.OnCooldown"/> when fewer than the cooldown ticks have passed since the last dodge
         /// started; otherwise <see cref="DodgeCheck.Allowed"/>.
         /// </returns>
-        public DodgeCheck CheckDodge(CombatTimeline current, uint tick)
+        public DodgeCheck CheckDodge(CombatTimeline current, uint tick, MovementPhase phase)
         {
+            if (phase == MovementPhase.Airborne)
+            {
+                return DodgeCheck.Airborne;
+            }
+
             if (!CombatActionTransitions.TryGetNext(current.State, CombatActionTrigger.DodgeInput, out _))
             {
                 return DodgeCheck.WrongState;

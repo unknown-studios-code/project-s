@@ -21,6 +21,10 @@ namespace ProjectS.Client.Combat
         private Transform _pivot;
 
         [SerializeField]
+        [Tooltip("The smoothed body on screen (Graphic): the slash rises and falls with it in a jump.")]
+        private Transform _graphic;
+
+        [SerializeField]
         [Tooltip("The slash, a mesh as wide and as far as the server's hitbox, shown during Active.")]
         private Renderer _slashRenderer;
 
@@ -42,6 +46,7 @@ namespace ProjectS.Client.Combat
                 {
                     // The character can turn during the swing; the hitbox keeps the aim the attack was sent with.
                     _pivot.rotation = _actions.AttackAim;
+                    ShowAtBodyHeight();
                 }
 
                 if (_slashRenderer.enabled != isHitboxOpen)
@@ -54,6 +59,15 @@ namespace ProjectS.Client.Combat
         private void OnDisable()
         {
             _slashRenderer.enabled = false;
+        }
+
+        // The slash stands on the ground where the movement is, and the body on screen trails that. Over the ground the
+        // difference is a step; in a jump it would be the height of a knee or more.
+        private void ShowAtBodyHeight()
+        {
+            Vector3 position = _pivot.position;
+            position.y = _graphic.position.y;
+            _pivot.position = position;
         }
 
         /// <summary>Gets the ground a swing of this character hits, read from the slash and the body it shows.</summary>

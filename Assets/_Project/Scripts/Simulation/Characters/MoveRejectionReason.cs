@@ -11,5 +11,8 @@ namespace ProjectS.Simulation.Characters
 
         /// <summary>The character moved farther in the tick than the speed and the tolerance allow.</summary>
         DisplacementAboveLimit = 2,
+
+        /// <summary>The character asked to jump in the air or during a dash; a jump starts from the ground only.</summary>
+        JumpFromWrongPhase = 3,
     }
 }

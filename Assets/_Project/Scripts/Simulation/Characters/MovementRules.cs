@@ -21,11 +21,14 @@ namespace ProjectS.Simulation.Characters
         private readonly MovementSettings _settings;
 
         /// <summary>Initializes a new instance of the <see cref="MovementRules"/> struct.</summary>
-        /// <param name="settings">The speed and the displacement tolerance the rule applies.</param>
+        /// <param name="settings">The speed, the displacement tolerance and the jump the rules apply.</param>
         public MovementRules(MovementSettings settings)
         {
             _settings = settings;
         }
+
+        /// <summary>Gets the rules of the jump, which moves a character up and down while these move it over the ground.</summary>
+        public JumpRules Jump => new(_settings.Jump);
 
         /// <summary>Gets the distance one tick moves a character with the given input.</summary>
         /// <param name="directionX">Input along world X, in input units. Run <see cref="CheckInput"/> first.</param>

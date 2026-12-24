@@ -2,6 +2,7 @@ using System;
 using FishNet.Managing.Timing;
 using ProjectS.Shared.Characters;
 using ProjectS.Shared.Combat;
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 using Unity.Profiling;
 
@@ -17,8 +18,9 @@ namespace ProjectS.Client.Combat
     /// </summary>
     /// <remarks>
     /// It is also the owned character's movement input: it passes the provider's requests through and keeps a dodge
-    /// press only when the local timeline allows one (alive, not Active, off cooldown), so the movement predicts only
-    /// dodges the server would accept. A dodge from Windup cancels the local swing, as it does on the server.
+    /// press only when the local timeline allows one (alive, on the ground, not Active, off cooldown) and a jump press
+    /// only on the ground, so the movement predicts only what the server would accept. A dodge from Windup cancels the
+    /// local swing, as it does on the server; a jump leaves it alone.
     /// </remarks>
     internal sealed class LocalCombatController : ICharacterInputProvider, IDisposable
     {
@@ -54,18 +56,22 @@ namespace ProjectS.Client.Combat
             _character.Combat.DodgeRejected -= OnCombatDodgeRejected;
         }
 
-        /// <summary>Gets the provider's request, keeping its dodge press only when a dodge may start on this tick.</summary>
+        /// <summary>
+        /// Gets the provider's request, keeping its dodge and jump presses only when they may start on this tick. When
+        /// both may, the dodge wins: it is the one pressed to survive.
+        /// </summary>
         public MoveRequest GetMoveRequest()
         {
+            // A press the server would refuse is not predicted: it is dropped.
             MoveRequest request = _inputProvider.GetMoveRequest();
-            if (!request.IsDodgePressed)
+            MovementPhase phase = _character.Movement.Phase;
+            if (request.IsDodgePressed && !TryStartDodge(phase))
             {
-                return request;
+                request = request.WithoutDodge();
             }
 
-            // A dodge the server would refuse (dead, during Active, on cooldown) is not predicted: the press is dropped.
-            bool canDodge = !_character.Health.IsDead && _timeline.TryStartDodge(_timeManager.LocalTick);
-            return canDodge ? request : request.WithoutDodge();
+            bool canJump = !request.IsDodgePressed && JumpRules.CheckJump(phase).IsAllowed;
+            return canJump ? request : request.WithoutJump();
         }
 
         /// <summary>
@@ -75,6 +81,11 @@ namespace ProjectS.Client.Combat
         public bool TryConsumeAttackPress()
         {
             return _inputProvider.TryConsumeAttackPress();
+        }
+
+        private bool TryStartDodge(MovementPhase phase)
+        {
+            return !_character.Health.IsDead && _timeline.TryStartDodge(_timeManager.LocalTick, phase);
         }
 
         private void OnTimeManagerTick()
