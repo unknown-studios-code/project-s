@@ -64,7 +64,12 @@ function reportMove(frames, events) {
       const speed = later ? distance(frame, later, 'grX', 'grZ') / (later.t - frame.t) : 0;
       return index >= start && later && (isDown ? speed > 1 : speed < 0.2);
     });
-    say('', `      ${isDown ? 'press' : 'release'} W        the character ${isDown ? 'moves' : 'stops'} after ${milliseconds(frames[moved].t - t)}`);
+    const action = isDown ? 'press' : 'release';
+    if (moved < 0) {
+      say('red', `      ${action} W        the character never ${isDown ? 'moved' : 'stopped'}`);
+    } else {
+      say('', `      ${action} W        the character ${isDown ? 'moves' : 'stops'} after ${milliseconds(frames[moved].t - t)}`);
+    }
   }
 }
 
