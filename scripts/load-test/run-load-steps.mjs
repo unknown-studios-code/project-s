@@ -58,6 +58,7 @@ const progressSeconds = 60;
 const metricsTimeoutSeconds = 60;
 const maximumLostRatio = 0.05;
 const minimumAvailableMemoryRatio = 0.1;
+const interruptedFailure = 'stopped by Ctrl+C.';
 // What a bot is taken to use before any runs to measure: the least one has used, emulated on an Apple silicon Mac.
 const assumedBotKib = 185 * 1024;
 // netem holds 1000 delayed packets by default and drops the rest. 200 bots and the server exchange about 12,000
@@ -235,7 +236,7 @@ class LoadSteps {
   // Why the step fails at this sample, or '' while it holds.
   stepFailure(sample, target) {
     if (this.interrupted) {
-      return 'stopped by Ctrl+C.';
+      return interruptedFailure;
     }
     if (sample.time === null) {
       return `${this.host.label} did not answer: the host returned no sample.`;
@@ -514,6 +515,10 @@ class LoadSteps {
       this.botsStarted = true;
       const toAdd = target - getBotStatus(this.host).connected;
       failure = toAdd > 0 ? this.memoryShortfall(toAdd) : '';
+      if (this.interrupted) {
+        // The clean-up is under way and has stopped the bots, so none may start any more.
+        failure = interruptedFailure;
+      }
       if (failure) {
         say('red', `FAIL  step ${index + 1} (${target} bots) did not start: ${failure}`);
         unstartedStep = { number: index + 1, bots: target };
