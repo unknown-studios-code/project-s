@@ -23,8 +23,9 @@ namespace ProjectS.Tests.EditMode.Bots
         private const uint AttackCooldownTicks = 24;
         private const uint DodgeCooldownTicks = 30;
 
-        private static readonly AttackRules _attackRules = new(new AttackTimings(8, 3, 11, AttackCooldownTicks));
-        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(DodgeCooldownTicks, 11, 4f));
+        private static readonly AttackTimings _attack = new(8, 3, 11, AttackCooldownTicks);
+        private static readonly DodgeDefinition _dodge = new(DodgeCooldownTicks, 11, 4f);
+        private static readonly CombatActionRules _rules = new(_attack, _dodge);
         private static readonly Vector2[] _nobody = Array.Empty<Vector2>();
 
         [TestCase(1, new uint[] { 5, 11 })]
@@ -264,8 +265,7 @@ namespace ProjectS.Tests.EditMode.Bots
 
         private static BotBrain CreateBrain(int seed = 1, float dodgeChance = 0f)
         {
-            var settings = new BotSettings(true, seed, 6, 15f, ReachMeters, dodgeChance, 0f, WanderMeters);
-            return new BotBrain(settings, _attackRules, _dodgeRules);
+            return new BotBrain(new(true, seed, 6, 15f, ReachMeters, dodgeChance, 0f, WanderMeters), _rules);
         }
 
         private static BotSituation Situation(

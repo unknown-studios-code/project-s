@@ -17,8 +17,7 @@ namespace ProjectS.Shared.Combat
     /// </summary>
     /// <remarks>
     /// The server binds the character with <see cref="BindServer"/> before it spawns. On a client,
-    /// <see cref="SetAttackRules"/> and <see cref="SetDodgeRules"/> give it the timings the server sent, which the
-    /// presentation follows.
+    /// <see cref="SetRules"/> gives it the timings the server sent, which the presentation follows.
     /// </remarks>
     public class CharacterCombat : NetworkBehaviour
     {
@@ -47,16 +46,10 @@ namespace ProjectS.Shared.Combat
         public event Action<uint> DodgeRejected;
 
         /// <summary>
-        /// Gets the attack rules a client presents swings with, built from the timings the server sent; null on the
+        /// Gets the rules a client presents attacks and dodges with, built from the timings the server sent; null on the
         /// server and until the settings arrive.
         /// </summary>
-        public AttackRules? Rules { get; private set; }
-
-        /// <summary>
-        /// Gets the dodge rules a client presents dodges with, built from the ticks the server sent; null on the server
-        /// and until the settings arrive.
-        /// </summary>
-        public DodgeRules? DodgeRules { get; private set; }
+        public CombatActionRules? Rules { get; private set; }
 
         /// <inheritdoc/>
         public override void OnStopServer()
@@ -71,7 +64,6 @@ namespace ProjectS.Shared.Combat
         {
             // The pool hands this object to the next character, which the client binds again when it spawns.
             Rules = null;
-            DodgeRules = null;
         }
 
         /// <summary>Gives the character, before the server spawns it, what decides its attack requests.</summary>
@@ -84,18 +76,11 @@ namespace ProjectS.Shared.Combat
             _attackHandler = attackHandler;
         }
 
-        /// <summary>Gives the character the attack rules a client presents its swings with.</summary>
+        /// <summary>Gives the character the rules a client presents its attacks and dodges with.</summary>
         /// <param name="rules">The rules, with the server's timings.</param>
-        public void SetAttackRules(AttackRules rules)
+        public void SetRules(CombatActionRules rules)
         {
             Rules = rules;
-        }
-
-        /// <summary>Gives the character the dodge rules a client presents its dodges with.</summary>
-        /// <param name="rules">The rules, with the server's invulnerability, cooldown and dash distance.</param>
-        public void SetDodgeRules(DodgeRules rules)
-        {
-            DodgeRules = rules;
         }
 
         /// <summary>Builds the request for an attack now, aimed where the character faces.</summary>

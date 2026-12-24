@@ -19,9 +19,9 @@ namespace ProjectS.Tests.EditMode.Combat
         public void SetUp()
         {
             // Windup 8, active 3, recovery 11.
-            var attackRules = new AttackRules(new AttackTimings(8, 3, 11, CooldownTicks));
-            var dodgeRules = new DodgeRules(new DodgeDefinition(CooldownTicks, DodgeDurationTicks, 4f));
-            _timeline = new PredictedCombatTimeline(attackRules, dodgeRules);
+            var attack = new AttackTimings(8, 3, 11, CooldownTicks);
+            var dodge = new DodgeDefinition(CooldownTicks, DodgeDurationTicks, 4f);
+            _timeline = new PredictedCombatTimeline(new CombatActionRules(attack, dodge));
         }
 
         [Test]

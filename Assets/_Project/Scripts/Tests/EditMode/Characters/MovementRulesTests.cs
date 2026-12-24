@@ -12,12 +12,11 @@ namespace ProjectS.Tests.EditMode.Characters
         private const float LimitMeters = SpeedMetersPerSecond * TickDeltaSeconds * ToleranceRatio;
         private const float Tolerance = 1e-6f;
 
+        // The dash covers 4 m over 11 ticks: about 0.36 m per tick, twice the running limit.
         private static readonly MovementRules _rules = new(
-            new MovementSettings(SpeedMetersPerSecond, ToleranceRatio, default)
+            new MovementSettings(SpeedMetersPerSecond, ToleranceRatio, default),
+            new DodgeDefinition(30, 11, 4f)
         );
-
-        // A 4 m dash over 11 ticks: about 0.36 m per tick, twice the running limit.
-        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, 11, 4f));
 
         [Test]
         public void GetDisplacement_ZeroInput_IsZero()
@@ -118,10 +117,10 @@ namespace ProjectS.Tests.EditMode.Characters
         public void CheckDashDisplacement_DashStepDuringADodge_IsAllowed()
         {
             // GIVEN
-            var dashStep = new System.Numerics.Vector2(_dodgeRules.DashMetersPerTick, 0f);
+            var dashStep = new System.Numerics.Vector2(_rules.Dash.MetersPerTick, 0f);
 
             // WHEN
-            MoveCheck check = _rules.CheckDashDisplacement(dashStep, _dodgeRules.DashMetersPerTick);
+            MoveCheck check = _rules.CheckDashDisplacement(dashStep);
 
             // THEN
             Assert.That(check.IsAllowed, Is.True, "A tick of a dodge's dash may move the dash's step.");
@@ -131,7 +130,7 @@ namespace ProjectS.Tests.EditMode.Characters
         public void CheckDisplacement_DashStepOutsideADodge_IsRejectedAsDisplacementAboveLimit()
         {
             // GIVEN
-            var dashStep = new System.Numerics.Vector2(_dodgeRules.DashMetersPerTick, 0f);
+            var dashStep = new System.Numerics.Vector2(_rules.Dash.MetersPerTick, 0f);
 
             // WHEN
             MoveCheck check = _rules.CheckDisplacement(dashStep, TickDeltaSeconds);

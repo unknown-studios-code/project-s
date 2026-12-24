@@ -8,7 +8,7 @@ namespace ProjectS.Tests.EditMode.Bots
 {
     public class BotInputSourceTests
     {
-        private static readonly MovementRules _rules = new(new MovementSettings(5f, 1.1f, default));
+        private static readonly MovementRules _rules = new(new MovementSettings(5f, 1.1f, default), default);
 
         [Test]
         public void TryConsumeAttackPress_AfterAnAttackIntent_IsTrueOnTheFirstTickOnly()

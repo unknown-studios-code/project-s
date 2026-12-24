@@ -32,9 +32,8 @@ namespace ProjectS.Tests.EditMode.Characters
         [SetUp]
         public void SetUp()
         {
-            var rules = new MovementRules(new MovementSettings(5f, 1.1f, default));
-            var dodgeRules = new DodgeRules(new DodgeDefinition(30, 11, 4f));
-            _movementValidator = new MovementValidator(rules, 1f / 30f, dodgeRules, new FakeRejectionLogger());
+            var rules = new MovementRules(new MovementSettings(5f, 1.1f, default), new DodgeDefinition(30, 11, 4f));
+            _movementValidator = new MovementValidator(rules, 1f / 30f, new FakeRejectionLogger());
         }
 
         [Test]

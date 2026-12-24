@@ -106,7 +106,7 @@ namespace ProjectS.Tests.EditMode.Architecture
             Assert.That(
                 offenders,
                 Is.Empty,
-                "Name a test fixture after the type it tests, plus Tests (DodgeRulesTests)."
+                "Name a test fixture after the type it tests, plus Tests (CombatActionRulesTests)."
             );
         }
 

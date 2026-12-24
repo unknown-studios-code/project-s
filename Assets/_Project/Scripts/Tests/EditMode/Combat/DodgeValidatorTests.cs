@@ -22,10 +22,11 @@ namespace ProjectS.Tests.EditMode.Combat
         private const ReplicateState Replay = ReplicateState.Replayed | ReplicateState.Ticked | ReplicateState.Created;
 
         // Windup 8, active 3, recovery 11: Active from 8 to 10 ticks after the attack starts, idle again at 22.
-        private static readonly AttackRules _attackRules = new(new AttackTimings(8, 3, 11, 30));
-
-        // Invulnerable for 11 ticks, on cooldown for 30.
-        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, 11, 4f));
+        // The dodge protects for 11 ticks and is on cooldown for 30.
+        private static readonly CombatActionRules _rules = new(
+            new AttackTimings(8, 3, 11, 30),
+            new DodgeDefinition(30, 11, 4f)
+        );
 
         private static readonly CharacterId _dodger = new(42);
         private static readonly CharacterId _target = new(43);
@@ -50,9 +51,9 @@ namespace ProjectS.Tests.EditMode.Combat
                 90,
                 Capacity
             );
-            var attack = new AttackDefinition(_attackRules.Timings, 2f, 1f, 2f, 10, 5);
-            _hitResolver = new HitResolver(_combatants, _hitValidator, respawner, attack, _dodgeRules, Capacity);
-            _validator = new DodgeValidator(_attackRules, _dodgeRules, _combatants, _hitResolver, _rejectionLogger);
+            var attack = new AttackDefinition(_rules.Attack, 2f, 1f, 2f, 10, 5);
+            _hitResolver = new HitResolver(_combatants, _hitValidator, respawner, attack, _rules, Capacity);
+            _validator = new DodgeValidator(_rules, _combatants, _hitResolver, _rejectionLogger);
         }
 
         [Test]
@@ -79,7 +80,7 @@ namespace ProjectS.Tests.EditMode.Combat
         {
             // GIVEN
             AddCharacter(_dodger, FullHealth);
-            _combatants.SetTimeline(_dodger, _attackRules.StartAttack(default, ServerTick));
+            _combatants.SetTimeline(_dodger, _rules.StartAttack(default, ServerTick).Timeline);
             uint dodgeTick = ServerTick + ticksAfterAttack;
 
             // WHEN
@@ -99,8 +100,8 @@ namespace ProjectS.Tests.EditMode.Combat
             // GIVEN
             AddCharacter(_dodger, FullHealth);
             FakeDamageable target = AddCharacter(_target, FullHealth);
-            _combatants.SetTimeline(_dodger, _attackRules.StartAttack(default, ServerTick));
-            uint hitTick = _attackRules.GetHitTick(ServerTick);
+            _combatants.SetTimeline(_dodger, _rules.StartAttack(default, ServerTick).Timeline);
+            uint hitTick = ServerTick + _rules.Attack.WindupTicks;
             _hitResolver.Schedule(new PendingHit(_dodger, hitTick, new PreciseTick(hitTick - 5), aimYaw: 0));
             _hitValidator.SetTargets(_dodger, new[] { _target });
             _validator.TryStartDodge(Tick(ServerTick + 4));
@@ -122,8 +123,8 @@ namespace ProjectS.Tests.EditMode.Combat
             // GIVEN
             FakeDamageable dodger = AddCharacter(_dodger, FullHealth);
             AddCharacter(_target, FullHealth);
-            _combatants.SetTimeline(_target, _attackRules.StartAttack(default, ServerTick));
-            uint hitTick = _attackRules.GetHitTick(ServerTick);
+            _combatants.SetTimeline(_target, _rules.StartAttack(default, ServerTick).Timeline);
+            uint hitTick = ServerTick + _rules.Attack.WindupTicks;
             _hitResolver.Schedule(new PendingHit(_target, hitTick, new PreciseTick(hitTick - 5), aimYaw: 0));
             _hitValidator.SetTargets(_target, new[] { _dodger });
 
@@ -153,7 +154,7 @@ namespace ProjectS.Tests.EditMode.Combat
             bool hasStarted = _validator.TryStartDodge(Tick(idleOnCooldownTick));
 
             // THEN
-            AssertRejectedWithoutChange(hasStarted, nameof(DodgeCheck.OnCooldown), idleOnCooldownTick);
+            AssertRejectedWithoutChange(hasStarted, nameof(CombatActionCheck.OnCooldown), idleOnCooldownTick);
         }
 
         [Test]
@@ -161,7 +162,7 @@ namespace ProjectS.Tests.EditMode.Combat
         {
             // GIVEN
             AddCharacter(_dodger, FullHealth);
-            _combatants.SetTimeline(_dodger, _attackRules.StartAttack(default, ServerTick));
+            _combatants.SetTimeline(_dodger, _rules.StartAttack(default, ServerTick).Timeline);
             TakeSnapshot();
             const uint activeTick = ServerTick + 9;
 
@@ -169,7 +170,7 @@ namespace ProjectS.Tests.EditMode.Combat
             bool hasStarted = _validator.TryStartDodge(Tick(activeTick));
 
             // THEN
-            AssertRejectedWithoutChange(hasStarted, nameof(DodgeCheck.WrongState), activeTick);
+            AssertRejectedWithoutChange(hasStarted, nameof(CombatActionCheck.WrongState), activeTick);
         }
 
         [Test]
@@ -221,7 +222,7 @@ namespace ProjectS.Tests.EditMode.Combat
             Assert.That(hasStarted, Is.False, "A dodge in the air must be refused, whatever the client sent.");
             Assert.That(
                 _rejectionLogger.Rejections.Single().Reason,
-                Is.EqualTo(nameof(DodgeCheck.Airborne)),
+                Is.EqualTo(nameof(CombatActionCheck.Airborne)),
                 "The refusal must be logged once, with its reason."
             );
             Assert.That(

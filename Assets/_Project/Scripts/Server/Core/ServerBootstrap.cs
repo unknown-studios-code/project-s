@@ -52,7 +52,7 @@ namespace ProjectS.Server.Core
         private ServerMetrics _metrics;
         private bool _hasStarted;
         private MovementRules _movementRules;
-        private DodgeRules _dodgeRules;
+        private DodgeDefinition _dodge;
         private MovementValidator _movementValidator;
         private PredictionSettingsSender _predictionSettingsSender;
         private HitResolver _hitResolver;
@@ -81,7 +81,7 @@ namespace ProjectS.Server.Core
 
             ConfigureTransport(_config.Network);
             _metrics = new ServerMetrics(_config.Metrics, _networkManager, _trafficCounter);
-            _dodgeRules = new DodgeRules(_config.Combat.Dodge.ToDefinition(_networkManager.TimeManager.TickRate));
+            _dodge = _config.Combat.Dodge.ToDefinition(_networkManager.TimeManager.TickRate);
             CreateMovementHandlers(_config.Movement);
             CreatePredictionSettingsSender();
             _networkManager.ServerManager.StartConnection();
@@ -127,11 +127,10 @@ namespace ProjectS.Server.Core
         private void CreateMovementHandlers(MovementConfig movement)
         {
             MovementSettings settings = movement.ToSettings(_networkManager.TimeManager.TickRate);
-            _movementRules = new MovementRules(settings);
+            _movementRules = new MovementRules(settings, _dodge);
             _movementValidator = new MovementValidator(
                 _movementRules,
                 (float)_networkManager.TimeManager.TickDelta,
-                _dodgeRules,
                 _metrics.RejectionLogger
             );
         }
@@ -143,7 +142,7 @@ namespace ProjectS.Server.Core
                 _networkManager.ServerManager,
                 _config.Movement.ToSettings(_networkManager.TimeManager.TickRate),
                 attackTimings,
-                _dodgeRules.Definition
+                _dodge
             );
         }
 
@@ -199,7 +198,6 @@ namespace ProjectS.Server.Core
                 _movementRules,
                 attackHandler,
                 dodgeValidator,
-                _dodgeRules,
                 arenaCharacters,
                 _config.Combat.MaximumHealth
             );
@@ -216,19 +214,13 @@ namespace ProjectS.Server.Core
             TimeManager timeManager = _networkManager.TimeManager;
             int ticksPerSecond = timeManager.TickRate;
             AttackDefinition basicAttack = combat.BasicAttack.ToDefinition(ticksPerSecond);
+            var rules = new CombatActionRules(basicAttack.Timings, _dodge);
             var combatants = new CombatTimelineRegistry(capacity);
 
             uint respawnTicks = TickDuration.FromMilliseconds(combat.RespawnMilliseconds, ticksPerSecond);
             _characterRespawner = new CharacterRespawner(characters, spawnPoints, respawnTicks, capacity);
             var hitValidator = new RollbackHitValidator(_networkManager, arena, characters, basicAttack, capacity);
-            _hitResolver = new HitResolver(
-                combatants,
-                hitValidator,
-                _characterRespawner,
-                basicAttack,
-                _dodgeRules,
-                capacity
-            );
+            _hitResolver = new HitResolver(combatants, hitValidator, _characterRespawner, basicAttack, rules, capacity);
             _hitResolver.Initialize(timeManager);
             _metrics.TrackHits(_hitResolver);
             _characterRespawner.Initialize(timeManager);
@@ -239,23 +231,15 @@ namespace ProjectS.Server.Core
                 (uint)ticksPerSecond,
                 capacity
             );
-            var attackRules = new AttackRules(basicAttack.Timings);
             var attackHandler = new AttackHandler(
-                attackRules,
-                _dodgeRules,
+                rules,
                 combatants,
                 rateLimiter,
                 _hitResolver,
                 TickDuration.FromMilliseconds(combat.MaximumRewindMilliseconds, ticksPerSecond),
                 _metrics.RejectionLogger
             );
-            var dodgeValidator = new DodgeValidator(
-                attackRules,
-                _dodgeRules,
-                combatants,
-                _hitResolver,
-                _metrics.RejectionLogger
-            );
+            var dodgeValidator = new DodgeValidator(rules, combatants, _hitResolver, _metrics.RejectionLogger);
             return (attackHandler, dodgeValidator);
         }
 

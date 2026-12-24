@@ -101,7 +101,7 @@ namespace ProjectS.Client.Audio
         private void SoundSwingWhenDue(uint startTick)
         {
             float tickSeconds = (float)_combat.TimeManager.TickDelta;
-            float windupSeconds = _combat.Rules.Value.Timings.WindupTicks * tickSeconds;
+            float windupSeconds = _combat.Rules.Value.Attack.WindupTicks * tickSeconds;
             var timing = new SwingSoundTiming(windupSeconds, _swingPeakSeconds);
             if (_actions.GetTicksSince(startTick) * tickSeconds < timing.StartSeconds)
             {

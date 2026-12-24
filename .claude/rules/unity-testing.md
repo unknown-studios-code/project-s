@@ -34,20 +34,20 @@ A test fails for exactly one reason, and its name says which. Tests run with the
 ## Example
 
 ```csharp
-public class DodgeRulesTests
+public class CombatActionRulesTests
 {
-    [TestCase(10u, true)]
-    [TestCase(9u, false)]
-    public void CanDodge_TicksSinceLastDodge_MatchesCooldown(uint currentTick, bool expected)
+    [TestCase(129u, CombatActionCheck.OnCooldown)]
+    [TestCase(130u, CombatActionCheck.Allowed)]
+    public void StartDodge_AfterADodge_AllowsOnlyOnceTheCooldownHasPassed(uint tick, CombatActionCheck expected)
     {
         // GIVEN
-        var rules = new DodgeRules(cooldownTicks: 10, invulnerableTicks: 4);
+        CombatTimeline dodged = Dodge(default, StartTick);
 
         // WHEN
-        bool canDodge = rules.CanDodge(currentTick, lastDodgeTick: 0);
+        CombatActionResult result = _rules.StartDodge(dodged, tick, MovementPhase.Grounded);
 
         // THEN
-        Assert.That(canDodge, Is.EqualTo(expected), "Dodge availability must follow the 10-tick cooldown.");
+        Assert.That(result.Check, Is.EqualTo(expected), "The last tick of the 30-tick cooldown must refuse the dodge.");
     }
 }
 ```

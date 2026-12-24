@@ -23,7 +23,7 @@ A value the reports do not have yet is one `Add("name", value)` line in `Record`
 - **Compare the screen with the outcome.** Record both what the player saw when it acted and what the server answered, and report how often they agree.
 - **Give the opponent the mechanic** when it is done to the player. Teach `BotBrain` to use it, behind its own `-bot...` flag as `-botDodgeChance` is, so the load tests can use it and the older scenarios keep the bot they were written for.
 - **Include a control**: the same situation without the player's action, as `dodge` lets some swings through. A control that does not fail means the scenario proves nothing.
-- **Read timings from the run**: the rules the server sent (`_me.Combat.Rules`), or the config passed to the report. Written-in numbers go wrong the first time the mechanic is tuned.
+- **Read timings from the run**: the rules the server sent (`Stage.Me.Combat.Rules`), or the config passed to the report. Written-in numbers go wrong the first time the mechanic is tuned.
 - **Try each case at least five times.** Near a timing limit, one run says yes and the next says no.
 - **Count complete tries only.** Leave out one that the end of the recording, a death or a respawn cut short.
 
@@ -51,5 +51,7 @@ Play the unit's scenario twice, then every other scenario once: a mechanic break
 - The round trip is about 150 ms. About 300 means the Editor also ran as a server, and the run is void.
 - Every snap in the report has its reason in `events.csv`: a respawn, or a refused action. A snap without one is a bug.
 - At least 9 in 10 swings that touched the opponent on screen did damage.
+
+Leave the machine idle while it plays: a compile beside it makes the client stall. A number at the edge of a window needs several sessions on each side before it counts as worse, because a whole session keeps the offset it starts with. The latest dodge that still avoids a swing came out anywhere from 250 to 310 ms in eight sessions.
 
 A number that misses is a finding like a failing test: read `frames.csv` and `events.csv` around the failing try before blaming the scenario or the code.

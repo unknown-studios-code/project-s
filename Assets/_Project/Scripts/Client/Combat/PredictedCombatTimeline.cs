@@ -10,43 +10,41 @@ namespace ProjectS.Client.Combat
     /// </summary>
     internal sealed class PredictedCombatTimeline
     {
-        private readonly AttackRules _attackRules;
-        private readonly DodgeRules _dodgeRules;
+        private readonly CombatActionRules _rules;
         private CombatTimeline _current;
         private CombatTimeline _beforeAttack;
         private CombatTimeline _beforeDodge;
 
-        public PredictedCombatTimeline(AttackRules attackRules, DodgeRules dodgeRules)
+        public PredictedCombatTimeline(CombatActionRules rules)
         {
-            _attackRules = attackRules;
-            _dodgeRules = dodgeRules;
+            _rules = rules;
         }
 
         /// <returns>True when the attack started; false when the server would refuse it (mid-swing, dodging, on cooldown).</returns>
         public bool TryStartAttack(uint tick)
         {
-            CombatTimeline advanced = AdvanceTo(tick);
-            if (_attackRules.CheckAttack(advanced, tick) != AttackCheck.Allowed)
+            CombatActionResult attack = _rules.StartAttack(_current, tick);
+            if (!attack.IsAllowed)
             {
                 return false;
             }
 
             _beforeAttack = _current;
-            _current = _attackRules.StartAttack(advanced, tick);
+            _current = attack.Timeline;
             return true;
         }
 
         /// <returns>True when the dodge started; false when the server would refuse it (in the air, during Active, on cooldown).</returns>
         public bool TryStartDodge(uint tick, MovementPhase phase)
         {
-            CombatTimeline advanced = AdvanceTo(tick);
-            if (_dodgeRules.CheckDodge(advanced, tick, phase) != DodgeCheck.Allowed)
+            CombatActionResult dodge = _rules.StartDodge(_current, tick, phase);
+            if (!dodge.IsAllowed)
             {
                 return false;
             }
 
             _beforeDodge = _current;
-            _current = _dodgeRules.StartDodge(advanced, tick);
+            _current = dodge.Timeline;
             return true;
         }
 
@@ -104,12 +102,6 @@ namespace ProjectS.Client.Combat
             return hasAttackedSinceDodge
                 ? _beforeDodge.WithAttackStart(CombatActionState.Windup, timeline.LastAttackStartTick)
                 : _beforeDodge;
-        }
-
-        // The attack rules end the attack's phases and the dodge rules end a dodge, as the server's checks do.
-        private CombatTimeline AdvanceTo(uint tick)
-        {
-            return _dodgeRules.AdvanceTo(_attackRules.AdvanceTo(_current, tick), tick);
         }
     }
 }

@@ -63,7 +63,7 @@ _Adapt the list below — add, remove, or reorder items to fit the bug._
 
 **Architecture:** _(recommended — which layer assembly and feature folder are affected)_
 
-[Example: "Bug is in `ProjectS.Simulation` — `Combat/DodgeRules.cs`. Fix is local to Combat."]
+[Example: "Bug is in `ProjectS.Simulation` — `Combat/CombatActionRules.cs`. Fix is local to Combat."]
 
 **Fix Steps:** _(use step-by-step, narrative, or grouped format — whichever fits the bug best)_
 

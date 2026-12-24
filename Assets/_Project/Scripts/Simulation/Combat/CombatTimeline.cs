@@ -2,9 +2,8 @@ namespace ProjectS.Simulation.Combat
 {
     /// <summary>
     /// Where one character stands in its combat actions: the state it is in, the tick that state began, and the ticks
-    /// its last attack and its last dodge started. <see cref="AttackRules.AdvanceTo"/> and
-    /// <see cref="DodgeRules.AdvanceTo"/> move it forward through the states as ticks pass. The default value is a
-    /// character that is idle and has never attacked or dodged.
+    /// its last attack and its last dodge started. <see cref="CombatActionRules"/> moves it through the states as ticks pass
+    /// and actions start. The default value is a character that is idle and has never attacked or dodged.
     /// </summary>
     public readonly struct CombatTimeline
     {

@@ -27,19 +27,16 @@ namespace ProjectS.Server.Combat
 
         private static readonly ProfilerMarker _handleMarker = new("AttackHandler.Handle");
 
-        private readonly AttackRules _rules;
-        private readonly DodgeRules _dodgeRules;
+        private readonly CombatActionRules _rules;
         private readonly CombatTimelineRegistry _combatants;
         private readonly RequestRateLimiter _rateLimiter;
         private readonly HitResolver _hitResolver;
         private readonly uint _maximumRewindTicks;
         private readonly IRejectionLogger _rejectionLogger;
 
-        /// <param name="dodgeRules">The dodge whose end returns a character to Idle, where it may attack again.</param>
         /// <param name="maximumRewindTicks">Oldest view, in ticks behind the server, that a request may carry.</param>
         public AttackHandler(
-            AttackRules rules,
-            DodgeRules dodgeRules,
+            CombatActionRules rules,
             CombatTimelineRegistry combatants,
             RequestRateLimiter rateLimiter,
             HitResolver hitResolver,
@@ -48,7 +45,6 @@ namespace ProjectS.Server.Combat
         )
         {
             _rules = rules;
-            _dodgeRules = dodgeRules;
             _combatants = combatants;
             _rateLimiter = rateLimiter;
             _hitResolver = hitResolver;
@@ -73,12 +69,11 @@ namespace ProjectS.Server.Combat
         {
             using (_handleMarker.Auto())
             {
-                // The attack rules advance the attack's phases; a dodge returns to Idle only through the dodge rules.
-                CombatTimeline timeline = _dodgeRules.AdvanceTo(
+                CombatActionResult attack = _rules.StartAttack(
                     _combatants.GetTimeline(receipt.Character),
                     receipt.Tick
                 );
-                AttackRejectionReason rejection = Check(receipt, request, timeline);
+                AttackRejectionReason rejection = Check(receipt, request, attack.Check);
 
                 if (rejection != AttackRejectionReason.None)
                 {
@@ -86,7 +81,7 @@ namespace ProjectS.Server.Combat
                     return rejection;
                 }
 
-                Start(receipt, request, timeline);
+                Start(receipt, request, attack.Timeline);
                 return AttackRejectionReason.None;
             }
         }
@@ -100,7 +95,7 @@ namespace ProjectS.Server.Combat
             );
         }
 
-        private AttackRejectionReason Check(AttackReceipt receipt, AttackRequest request, CombatTimeline timeline)
+        private AttackRejectionReason Check(AttackReceipt receipt, AttackRequest request, CombatActionCheck check)
         {
             if (!receipt.IsSenderOwner)
             {
@@ -119,13 +114,12 @@ namespace ProjectS.Server.Combat
                 return AttackRejectionReason.Dead;
             }
 
-            AttackCheck check = _rules.CheckAttack(timeline, receipt.Tick);
-            if (check == AttackCheck.WrongState)
+            if (check == CombatActionCheck.WrongState)
             {
                 return AttackRejectionReason.WrongState;
             }
 
-            if (check == AttackCheck.OnCooldown)
+            if (check == CombatActionCheck.OnCooldown)
             {
                 return AttackRejectionReason.OnCooldown;
             }
@@ -147,13 +141,14 @@ namespace ProjectS.Server.Combat
 
         private void Start(AttackReceipt receipt, AttackRequest request, CombatTimeline timeline)
         {
-            _combatants.SetTimeline(receipt.Character, _rules.StartAttack(timeline, receipt.Tick));
+            _combatants.SetTimeline(receipt.Character, timeline);
 
             // The hit resolves a windup after the server accepted it, against the others as the attacker saw them a
             // windup after its own view: the moment its hitbox opened on its screen (GDD, Technical Constraints).
+            uint windupTicks = _rules.Attack.WindupTicks;
             PreciseTick view = request.ViewTick;
-            var rewindTick = new PreciseTick(view.Tick + _rules.Timings.WindupTicks, view.PercentAsByte);
-            var hit = new PendingHit(receipt.Character, _rules.GetHitTick(receipt.Tick), rewindTick, request.AimYaw);
+            var rewindTick = new PreciseTick(view.Tick + windupTicks, view.PercentAsByte);
+            var hit = new PendingHit(receipt.Character, receipt.Tick + windupTicks, rewindTick, request.AimYaw);
             _hitResolver.Schedule(hit);
         }
     }

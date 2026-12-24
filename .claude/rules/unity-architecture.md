@@ -55,28 +55,22 @@ Game rules are plain C# shared by client and server; Unity handles input and ren
 
 ```csharp
 // ProjectS.Simulation/Combat: the rule, deterministic and engine-free
-/// <summary>Decides when a character may dodge and how long the dodge protects it.</summary>
-public readonly struct DodgeRules
+/// <summary>What a character is doing in combat on a tick, and whether it may start an attack or a dodge.</summary>
+public readonly struct CombatActionRules
 {
-    private readonly int _cooldownTicks;
-    private readonly int _invulnerableTicks;
-
-    /// <summary>Initializes a new instance of the <see cref="DodgeRules"/> struct.</summary>
-    /// <param name="cooldownTicks">Ticks between the start of one dodge and the next. Positive.</param>
-    /// <param name="invulnerableTicks">Ticks of invulnerability from the start of a dodge. Not above the cooldown.</param>
-    public DodgeRules(int cooldownTicks, int invulnerableTicks)
+    /// <summary>Starts a dodge on a tick, if the character may. It cancels a Windup or a Recovery.</summary>
+    /// <param name="timeline">The character's timeline as last recorded.</param>
+    /// <param name="tick">The tick the dodge starts on.</param>
+    /// <param name="phase">How the character's body moves before that tick.</param>
+    /// <returns>The timeline in Dodge, or why the character may not dodge.</returns>
+    public CombatActionResult StartDodge(CombatTimeline timeline, uint tick, MovementPhase phase)
     {
-        _cooldownTicks = cooldownTicks;
-        _invulnerableTicks = invulnerableTicks;
-    }
+        if (phase == MovementPhase.Airborne)
+        {
+            return CombatActionResult.Refused(CombatActionCheck.Airborne, timeline);
+        }
 
-    /// <summary>Gets whether the cooldown since the last dodge has elapsed.</summary>
-    /// <param name="currentTick">The tick being simulated.</param>
-    /// <param name="lastDodgeTick">The tick the previous dodge started.</param>
-    /// <returns>True once at least the cooldown has passed.</returns>
-    public bool CanDodge(uint currentTick, uint lastDodgeTick)
-    {
-        return currentTick - lastDodgeTick >= _cooldownTicks;
+        // ...
     }
 }
 
