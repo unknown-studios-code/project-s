@@ -73,6 +73,7 @@ namespace ProjectS.Tests.EditMode.Characters
         [TestCase(nameof(CharacterAnimationView))]
         [TestCase(nameof(CombatActionTracker))]
         [TestCase(nameof(SwingView))]
+        [TestCase(nameof(CharacterTintView))]
         [TestCase(nameof(CharacterSoundView))]
         [TestCase(nameof(AudioSource))]
         public void Prefab_ViewsOfTheBody_ExistOnlyOnClients(string component)

@@ -287,6 +287,8 @@ MultiplayerRolesData:
     m_RolesMask: 1
   - m_Object: {fileID: 8943036623001866678}
     m_RolesMask: 1
+  - m_Object: {fileID: 6724365987294927826}
+    m_RolesMask: 1
 --- !u!82 &1205854014102712204
 AudioSource:
   m_ObjectHideFlags: 0
