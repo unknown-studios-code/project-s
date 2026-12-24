@@ -102,13 +102,7 @@ namespace ProjectS.Client.Combat
 
         private void OnCombatDodgeStarted()
         {
-            // Until the server's settings arrive there is no window to show.
-            if (!_combat.Rules.HasValue)
-            {
-                return;
-            }
-
-            uint invulnerabilityTicks = _combat.Rules.Value.Dodge.InvulnerabilityTicks;
+            uint invulnerabilityTicks = _combat.Rules.Dodge.InvulnerabilityTicks;
             _tint.StartInvulnerability(_combat.TimeManager.LocalTick + invulnerabilityTicks);
             ShowCurrent();
         }

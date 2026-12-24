@@ -4,7 +4,6 @@ using FishNet.Managing.Client;
 using FishNet.Managing.Timing;
 using FishNet.Object;
 using ProjectS.Shared.Characters;
-using ProjectS.Simulation.Combat;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -14,8 +13,8 @@ namespace ProjectS.Client.Bots
     /// Runs a bot on a client started with <c>-bot</c>. On each of the brain's decision ticks it gathers where the
     /// owned character and the other living characters stand, asks the <see cref="BotBrain"/> what to do and hands
     /// the intent to the <see cref="BotInputSource"/>, which the owned character reads like a player's input. It also
-    /// tells the brain each time another character starts an attack. The brain starts once the owned character has
-    /// the server's combat rules, which the client's character binder gives it.
+    /// tells the brain each time another character starts an attack. The brain starts with the first
+    /// character the bot owns, and keeps what it knows when that character is replaced.
     /// </summary>
     internal sealed class BotController : IDisposable
     {
@@ -92,15 +91,6 @@ namespace ProjectS.Client.Bots
 
         private bool TryGetBrain(out BotBrain brain)
         {
-            if (_brain == null && _ownedCharacter != null)
-            {
-                CombatActionRules? rules = _ownedCharacter.Combat.Rules;
-                if (rules.HasValue)
-                {
-                    _brain = new BotBrain(_settings, rules.Value);
-                }
-            }
-
             brain = _brain;
             return brain != null && _ownedCharacter != null;
         }
@@ -129,6 +119,7 @@ namespace ProjectS.Client.Bots
             if (spawned.Owner.IsLocalClient)
             {
                 _ownedCharacter = character;
+                _brain ??= new BotBrain(_settings, character.Combat.Rules);
                 return;
             }
 

@@ -1,4 +1,5 @@
 using System;
+using ProjectS.Shared.Characters;
 
 namespace ProjectS.Server.Configuration
 {
@@ -16,5 +17,15 @@ namespace ProjectS.Server.Configuration
         public CombatConfig Combat;
 
         public MetricsConfig Metrics;
+
+        /// <summary>Gets how every character moves and fights, in the ticks the server counts.</summary>
+        public readonly CharacterRules ToCharacterRules(int ticksPerSecond)
+        {
+            return new CharacterRules(
+                Movement.ToSettings(ticksPerSecond),
+                Combat.BasicAttack.ToTimings(ticksPerSecond),
+                Combat.Dodge.ToDefinition(ticksPerSecond)
+            );
+        }
     }
 }

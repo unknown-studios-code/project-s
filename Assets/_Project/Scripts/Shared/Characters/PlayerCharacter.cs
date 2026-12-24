@@ -1,14 +1,15 @@
+using FishNet.Connection;
 using FishNet.Object;
+using FishNet.Serializing;
 using ProjectS.Shared.Combat;
-using ProjectS.Simulation.Characters;
 using UnityEngine;
 
 namespace ProjectS.Shared.Characters
 {
     /// <summary>
     /// The networked character a connected player controls in the arena. The server spawns it from FishNet's pool
-    /// and binds its identity and its server handlers before the spawn, so everything is in place when
-    /// <c>OnStartServer</c> runs.
+    /// and binds it before the spawn, and the spawn carries its <see cref="CharacterRules"/>, so everything is in place
+    /// on every side when its start callbacks run.
     /// </summary>
     public class PlayerCharacter : NetworkBehaviour
     {
@@ -24,6 +25,8 @@ namespace ProjectS.Shared.Characters
         [Tooltip("The CharacterHealth on this character, which the server binds with the character.")]
         private CharacterHealth _health;
 
+        private CharacterRules _rules;
+
         /// <summary>Gets the character's ID. Set on the server only; clients do not receive it yet.</summary>
         public CharacterId Id { get; private set; }
 
@@ -36,37 +39,38 @@ namespace ProjectS.Shared.Characters
         /// <summary>Gets the character's health.</summary>
         public CharacterHealth Health => _health;
 
-        /// <summary>Gives the character its server-side identity and handlers before the server spawns it.</summary>
+        /// <summary>
+        /// Gives the character, before the server spawns it, its identity, its rules and what decides its requests. The
+        /// rules reach every client with the spawn.
+        /// </summary>
         /// <param name="id">The ID the server allocated for this character.</param>
-        /// <param name="movementValidator">The server's check of every movement tick.</param>
-        /// <param name="movementRules">The movement rules built from the server config.</param>
+        /// <param name="rules">How this character moves and fights.</param>
+        /// <param name="server">What the character has on the server only.</param>
         /// <remarks>
         /// The server check uses <c>UseIsStarted</c> because the bind runs before the spawn, while the object is not
         /// yet initialized on the network.
         /// </remarks>
         [Server(UseIsStarted = true)]
-        public void Bind(CharacterId id, IMovementValidator movementValidator, MovementRules movementRules)
+        public void Bind(CharacterId id, CharacterRules rules, CharacterServerBinding server)
         {
             Id = id;
-            _movement.BindServer(id, movementValidator, movementRules);
+            SetRules(rules);
+            _movement.BindServer(id, server);
+            _combat.BindServer(id, server.Attacks);
+            _health.BindServer(server.MaximumHealth);
         }
 
-        /// <summary>Gives the character, after <see cref="Bind"/> and before the spawn, its combat handler and health.</summary>
-        /// <param name="attackHandler">The server's decision on each attack request.</param>
-        /// <param name="maximumHealth">The health the character has at spawn and at respawn, in hit points. Positive.</param>
-        [Server(UseIsStarted = true)]
-        public void BindCombat(IAttackHandler attackHandler, int maximumHealth)
+        /// <inheritdoc/>
+        public override void WritePayload(NetworkConnection connection, Writer writer)
         {
-            _combat.BindServer(Id, attackHandler);
-            _health.BindServer(maximumHealth);
+            _rules.Write(writer);
         }
 
-        /// <summary>Gives the character, after <see cref="Bind"/> and before the spawn, what decides its dodges.</summary>
-        /// <param name="dodgeValidator">The server's decision on each dodge the owner asks for.</param>
-        [Server(UseIsStarted = true)]
-        public void BindDodge(IDodgeValidator dodgeValidator)
+        /// <inheritdoc/>
+        public override void ReadPayload(NetworkConnection connection, Reader reader)
         {
-            _movement.BindDodge(dodgeValidator);
+            // FishNet reads this before any start callback, so the character never runs a tick without its rules.
+            SetRules(CharacterRules.Read(reader));
         }
 
         /// <summary>Brings a dead character back at a spawn point with full health.</summary>
@@ -83,6 +87,13 @@ namespace ProjectS.Shared.Characters
         {
             // The pool hands this object to the next player, who must not inherit this ID.
             Id = default;
+        }
+
+        private void SetRules(CharacterRules rules)
+        {
+            _rules = rules;
+            _movement.SetRules(rules.Movement);
+            _combat.SetRules(rules.Combat);
         }
     }
 }

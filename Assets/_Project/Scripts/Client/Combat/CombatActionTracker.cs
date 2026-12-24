@@ -45,12 +45,10 @@ namespace ProjectS.Client.Combat
         }
 
         /// <summary>Gets the character's action as it stands on this client's current tick.</summary>
-        /// <returns>The timeline; Idle until the server's timings arrive, as there is nothing to time an action with.</returns>
+        /// <returns>The timeline; Idle for a character that is not in the world.</returns>
         public CombatTimeline GetTimeline()
         {
-            return _combat.Rules.HasValue
-                ? _timeline.GetTimelineAt(_combat.TimeManager.LocalTick, _combat.Rules.Value)
-                : default;
+            return _combat.IsSpawned ? _timeline.GetTimelineAt(_combat.TimeManager.LocalTick, _combat.Rules) : default;
         }
 
         /// <summary>Gets how long ago an action of this character started, as smoothly as the screen can show it.</summary>

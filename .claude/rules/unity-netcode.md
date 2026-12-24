@@ -69,12 +69,13 @@ public void Handle(NetworkConnection sender, AttackRequest request)
 
 ## Which Tool?
 
-| What to send                               | FishNet tool                                       |
-| :----------------------------------------- | :------------------------------------------------- |
-| A player's intent                          | `[ServerRpc]`, validated on the server (Rules 1–2) |
-| State a late joiner needs                  | `readonly SyncVar<T>` / `SyncList<T>`              |
-| A visible one-off event for nearby players | `[ObserversRpc]`                                   |
-| A private update for one player            | `[TargetRpc]`                                      |
-| A message not tied to an object            | `IBroadcast` struct                                |
-| Many hits in a short window                | One aggregated message per window                  |
-| Code that runs every tick                  | `TimeManager.OnTick`                               |
+| What to send                                      | FishNet tool                                          |
+| :------------------------------------------------ | :---------------------------------------------------- |
+| A player's intent                                 | `[ServerRpc]`, validated on the server (Rules 1–2)    |
+| State a late joiner needs                         | `readonly SyncVar<T>` / `SyncList<T>`                 |
+| What a client needs before an object's first tick | The spawn's payload: `WritePayload` and `ReadPayload` |
+| A visible one-off event for nearby players        | `[ObserversRpc]`                                      |
+| A private update for one player                   | `[TargetRpc]`                                         |
+| A message not tied to an object                   | `IBroadcast` struct                                   |
+| Many hits in a short window                       | One aggregated message per window                     |
+| Code that runs every tick                         | `TimeManager.OnTick`                                  |
