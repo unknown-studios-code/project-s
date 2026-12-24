@@ -1,7 +1,7 @@
 using System;
 using FishNet.Managing;
 using FishNet.Managing.Client;
-using FishNet.Object;
+using FishNet.Managing.Timing;
 using FishNet.Transporting;
 using ProjectS.Client.Audio;
 using ProjectS.Client.Bots;
@@ -46,9 +46,14 @@ namespace ProjectS.Client.Core
         private HitCameraShake _hitCameraShake;
 
         private ClientCommandLine _commandLine;
+        private NetworkCharacterSpawns _characterSpawns;
+        private CharacterRoster _roster;
         private BotController _botController;
         private LocalCharacterBinder _characterBinder;
         private LocalHitFeedback _hitFeedback;
+
+        /// <summary>Gets the character the local player owns; null while there is none.</summary>
+        public PlayerCharacter OwnedCharacter => _roster?.Mine;
 
         private bool IsBot => _commandLine.Bot.IsEnabled;
 
@@ -67,11 +72,16 @@ namespace ProjectS.Client.Core
         {
             ClientManager clientManager = _networkManager.ClientManager;
             clientManager.OnClientConnectionState += OnLocalClientConnectionState;
-            ICharacterInputProvider input = IsBot ? StartBot(clientManager) : _playerInput;
 
-            // Bound before connecting, so no character spawns before it listens.
-            _characterBinder = new LocalCharacterBinder(clientManager, input, _cameraRig);
-            _hitFeedback = IsBot ? null : new LocalHitFeedback(clientManager, _hitCameraShake);
+            // Created before connecting, so no character spawns before the roster listens.
+            _characterSpawns = new NetworkCharacterSpawns(clientManager);
+            _roster = new CharacterRoster(_characterSpawns);
+            _roster.CharacterJoined += OnRosterCharacterJoined;
+
+            TimeManager timeManager = _networkManager.TimeManager;
+            ICharacterInputProvider input = IsBot ? StartBot(clientManager) : _playerInput;
+            _characterBinder = new LocalCharacterBinder(_roster, timeManager, input, _cameraRig);
+            _hitFeedback = IsBot ? null : new LocalHitFeedback(_roster, timeManager, _hitCameraShake);
         }
 
         private void Start()
@@ -88,25 +98,27 @@ namespace ProjectS.Client.Core
 
         private void OnDisable()
         {
-            ClientManager clientManager = _networkManager.ClientManager;
-            clientManager.OnClientConnectionState -= OnLocalClientConnectionState;
-            clientManager.Objects.OnSpawnedAdd -= OnClientObjectsSpawnedAdd;
+            _networkManager.ClientManager.OnClientConnectionState -= OnLocalClientConnectionState;
             _characterBinder.Dispose();
             _characterBinder = null;
             _hitFeedback?.Dispose();
             _hitFeedback = null;
             _botController?.Dispose();
             _botController = null;
+            _roster.CharacterJoined -= OnRosterCharacterJoined;
+            _roster.Dispose();
+            _roster = null;
+            _characterSpawns.Dispose();
+            _characterSpawns = null;
         }
 
         private BotInputSource StartBot(ClientManager clientManager)
         {
             // FishNet applies the client's frame rate when the connection starts.
             clientManager.SetFrameRate(_networkManager.TimeManager.TickRate);
-            clientManager.Objects.OnSpawnedAdd += OnClientObjectsSpawnedAdd;
 
             var input = new BotInputSource();
-            _botController = new BotController(clientManager, _commandLine.Bot, input);
+            _botController = new BotController(_roster, _networkManager.TimeManager, _commandLine.Bot, input);
             return input;
         }
 
@@ -133,14 +145,19 @@ namespace ProjectS.Client.Core
             }
         }
 
-        private void OnClientObjectsSpawnedAdd(int objectId, NetworkObject spawned)
+        private void OnRosterCharacterJoined(RosterMember member)
         {
+            if (!IsBot)
+            {
+                return;
+            }
+
             // A bot shows nothing, so every character's animation, sounds, slash and tint stay off.
-            DisableView<CharacterAnimationView>(spawned);
-            DisableView<CharacterSoundView>(spawned);
-            DisableView<AudioSource>(spawned);
-            DisableView<SwingView>(spawned);
-            DisableView<CharacterTintView>(spawned);
+            DisableView<CharacterAnimationView>(member.Character);
+            DisableView<CharacterSoundView>(member.Character);
+            DisableView<AudioSource>(member.Character);
+            DisableView<SwingView>(member.Character);
+            DisableView<CharacterTintView>(member.Character);
         }
 
         private void QuitIfBot(int exitCode)
@@ -151,10 +168,10 @@ namespace ProjectS.Client.Core
             }
         }
 
-        private static void DisableView<T>(NetworkObject spawned)
+        private static void DisableView<T>(PlayerCharacter character)
             where T : Behaviour
         {
-            if (spawned.TryGetComponent(out T view))
+            if (character.TryGetComponent(out T view))
             {
                 view.enabled = false;
             }

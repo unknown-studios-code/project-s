@@ -978,6 +978,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectS.Client.UI.Debug::ProjectS.Client.UI.Debug.ForgedRequestDebugPanel
   _document: {fileID: 979466658}
   _networkManager: {fileID: 1885652108}
+  _client: {fileID: 1269811612}
   _playerInput: {fileID: 1269811614}
 --- !u!114 &979466658
 MonoBehaviour:

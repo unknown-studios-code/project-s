@@ -102,7 +102,7 @@ namespace ProjectS.Shared.Combat
         [Client(RequireOwnership = true)]
         private void PlayAndSendAttack(AttackRequest request)
         {
-            RaiseAttackStarted(request.AimYaw);
+            ShowAttack(request.AimYaw);
             RequestAttack(request);
         }
 
@@ -164,6 +164,12 @@ namespace ProjectS.Shared.Combat
 
         [ObserversRpc(ExcludeOwner = true)]
         private void NotifyAttackStarted(ushort aimYaw)
+        {
+            ShowAttack(aimYaw);
+        }
+
+        /// <summary>Tells the client's listeners of an attack: the owner's as it is sent, another's as the server tells of it.</summary>
+        internal void ShowAttack(ushort aimYaw)
         {
             RaiseAttackStarted(aimYaw);
         }

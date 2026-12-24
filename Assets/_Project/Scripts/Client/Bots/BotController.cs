@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using FishNet.Managing.Client;
 using FishNet.Managing.Timing;
-using FishNet.Object;
+using ProjectS.Client.Characters;
 using ProjectS.Shared.Characters;
 using Unity.Profiling;
 using UnityEngine;
@@ -13,56 +12,45 @@ namespace ProjectS.Client.Bots
     /// Runs a bot on a client started with <c>-bot</c>. On each of the brain's decision ticks it gathers where the
     /// owned character and the other living characters stand, asks the <see cref="BotBrain"/> what to do and hands
     /// the intent to the <see cref="BotInputSource"/>, which the owned character reads like a player's input. It also
-    /// tells the brain each time another character starts an attack. The brain starts with the first
-    /// character the bot owns, and keeps what it knows when that character is replaced.
+    /// tells the brain each time another character starts an attack. The brain starts with the bot's first character, whose
+    /// combat rules it keeps.
     /// </summary>
     internal sealed class BotController : IDisposable
     {
-        // The arena's client limit (Network.MaximumClients, 250) with room to spare; the collections grow past it.
+        // The arena's client limit (Network.MaximumClients, 250) with room to spare; the list grows past it.
         private const int CharacterCapacity = 256;
 
         private static readonly ProfilerMarker _decideMarker = new("BotController.Decide");
 
-        private readonly ClientManager _clientManager;
+        private readonly CharacterRoster _roster;
         private readonly TimeManager _timeManager;
         private readonly BotSettings _settings;
         private readonly BotInputSource _input;
-        private readonly Dictionary<int, ObservedCharacter> _others = new(CharacterCapacity);
         private readonly List<Vector2> _otherPositions = new(CharacterCapacity);
-        private PlayerCharacter _ownedCharacter;
         private BotBrain _brain;
 
-        public BotController(ClientManager clientManager, BotSettings settings, BotInputSource input)
+        public BotController(
+            CharacterRoster roster,
+            TimeManager timeManager,
+            BotSettings settings,
+            BotInputSource input
+        )
         {
-            _clientManager = clientManager;
-            _timeManager = clientManager.NetworkManager.TimeManager;
+            _roster = roster;
+            _timeManager = timeManager;
             _settings = settings;
             _input = input;
 
             _timeManager.OnTick += OnTimeManagerTick;
-            _clientManager.Objects.OnSpawnedAdd += OnClientObjectsSpawnedAdd;
-            _clientManager.Objects.OnSpawnedRemove += OnClientObjectsSpawnedRemove;
-            _clientManager.Objects.OnSpawnedClear += OnClientObjectsSpawnedClear;
+            _roster.CharacterJoined += OnRosterCharacterJoined;
+            _roster.CharacterAttacked += OnRosterCharacterAttacked;
         }
 
         public void Dispose()
         {
             _timeManager.OnTick -= OnTimeManagerTick;
-            _clientManager.Objects.OnSpawnedAdd -= OnClientObjectsSpawnedAdd;
-            _clientManager.Objects.OnSpawnedRemove -= OnClientObjectsSpawnedRemove;
-            _clientManager.Objects.OnSpawnedClear -= OnClientObjectsSpawnedClear;
-            ForgetCharacters();
-        }
-
-        /// <summary>Tells the brain that another character started an attack, so it may dodge it.</summary>
-        public void ReportAttackStart(PlayerCharacter attacker)
-        {
-            if (_brain == null || _ownedCharacter == null)
-            {
-                return;
-            }
-
-            _brain.ObserveAttackStart(_timeManager.LocalTick, ToGround(_ownedCharacter), ToGround(attacker));
+            _roster.CharacterJoined -= OnRosterCharacterJoined;
+            _roster.CharacterAttacked -= OnRosterCharacterAttacked;
         }
 
         // Subscribed before any character spawns, so on each tick the intent is in place before the owned character's
@@ -70,7 +58,8 @@ namespace ProjectS.Client.Bots
         private void OnTimeManagerTick()
         {
             uint tick = _timeManager.LocalTick;
-            if (!TryGetBrain(out BotBrain brain) || !brain.IsDecisionTick(tick))
+            PlayerCharacter mine = _roster.Mine;
+            if (mine == null || !_brain.IsDecisionTick(tick))
             {
                 return;
             }
@@ -80,79 +69,42 @@ namespace ProjectS.Client.Bots
                 GatherOtherPositions();
                 var situation = new BotSituation(
                     tick,
-                    ToGround(_ownedCharacter),
-                    _ownedCharacter.Movement.Phase,
-                    _ownedCharacter.Health.Current,
+                    ToGround(mine),
+                    mine.Movement.Phase,
+                    mine.Health.Current,
                     _otherPositions
                 );
-                _input.Apply(brain.Decide(situation));
+                _input.Apply(_brain.Decide(situation));
             }
         }
 
-        private bool TryGetBrain(out BotBrain brain)
+        private void OnRosterCharacterJoined(RosterMember member)
         {
-            brain = _brain;
-            return brain != null && _ownedCharacter != null;
+            if (member.IsMine)
+            {
+                _brain ??= new BotBrain(_settings, member.Character.Combat.Rules);
+            }
+        }
+
+        private void OnRosterCharacterAttacked(RosterMember attacker)
+        {
+            if (!attacker.IsMine && _roster.Mine != null)
+            {
+                _brain.ObserveAttackStart(_timeManager.LocalTick, ToGround(_roster.Mine), ToGround(attacker.Character));
+            }
         }
 
         private void GatherOtherPositions()
         {
             _otherPositions.Clear();
-            foreach (ObservedCharacter other in _others.Values)
+            IReadOnlyList<RosterMember> others = _roster.Others;
+            for (int i = 0; i < others.Count; i++)
             {
-                if (!other.Character.Health.IsDead)
+                if (!others[i].Character.Health.IsDead)
                 {
-                    _otherPositions.Add(ToGround(other.Character));
+                    _otherPositions.Add(ToGround(others[i].Character));
                 }
             }
-        }
-
-        // FishNet sets the owner before it raises this, but marks the object as client-initialized only afterwards,
-        // so ownership is read from Owner.IsLocalClient rather than IsOwner.
-        private void OnClientObjectsSpawnedAdd(int objectId, NetworkObject spawned)
-        {
-            if (!spawned.TryGetComponent(out PlayerCharacter character))
-            {
-                return;
-            }
-
-            if (spawned.Owner.IsLocalClient)
-            {
-                _ownedCharacter = character;
-                _brain ??= new BotBrain(_settings, character.Combat.Rules);
-                return;
-            }
-
-            _others[objectId] = new ObservedCharacter(character, this);
-        }
-
-        private void OnClientObjectsSpawnedRemove(int objectId, NetworkObject removed)
-        {
-            if (_ownedCharacter != null && removed.gameObject == _ownedCharacter.gameObject)
-            {
-                _ownedCharacter = null;
-            }
-
-            if (_others.Remove(objectId, out ObservedCharacter other))
-            {
-                other.Dispose();
-            }
-        }
-
-        private void OnClientObjectsSpawnedClear()
-        {
-            _ownedCharacter = null;
-            ForgetCharacters();
-        }
-
-        private void ForgetCharacters()
-        {
-            foreach (ObservedCharacter other in _others.Values)
-            {
-                other.Dispose();
-            }
-
-            _others.Clear();
         }
 
         private static Vector2 ToGround(PlayerCharacter character)

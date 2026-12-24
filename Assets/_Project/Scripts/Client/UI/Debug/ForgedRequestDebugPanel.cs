@@ -1,6 +1,6 @@
 using FishNet.Managing;
 using FishNet.Managing.Timing;
-using FishNet.Object;
+using ProjectS.Client.Core;
 using ProjectS.Client.Input;
 using ProjectS.Shared.Characters;
 using ProjectS.Shared.Combat;
@@ -28,6 +28,10 @@ namespace ProjectS.Client.UI.Debug
         [SerializeField]
         [Tooltip("The NetworkManager of the bootstrap scene.")]
         private NetworkManager _networkManager;
+
+        [SerializeField]
+        [Tooltip("The ClientBootstrap of the bootstrap scene, which knows the character the local player owns.")]
+        private ClientBootstrap _client;
 
         [SerializeField]
         [Tooltip("The local player's input, which passes through between forged requests.")]
@@ -66,7 +70,7 @@ namespace ProjectS.Client.UI.Debug
 
         private void OnViewForgeMoveClicked()
         {
-            PlayerCharacter ownedCharacter = FindOwnedCharacter();
+            PlayerCharacter ownedCharacter = _client.OwnedCharacter;
             if (ownedCharacter == null)
             {
                 _presenter.ShowNoOwnedCharacter();
@@ -84,7 +88,7 @@ namespace ProjectS.Client.UI.Debug
         // only ticks the server refuses as OnCooldown rather than WrongState.
         private void OnViewForgeAttackOnCooldownClicked()
         {
-            PlayerCharacter ownedCharacter = FindOwnedCharacter();
+            PlayerCharacter ownedCharacter = _client.OwnedCharacter;
             if (ownedCharacter == null)
             {
                 _presenter.ShowNoOwnedCharacter();
@@ -121,7 +125,7 @@ namespace ProjectS.Client.UI.Debug
 
         private void OnViewForgeAttackFromFutureClicked()
         {
-            PlayerCharacter ownedCharacter = FindOwnedCharacter();
+            PlayerCharacter ownedCharacter = _client.OwnedCharacter;
             if (ownedCharacter == null)
             {
                 _presenter.ShowNoOwnedCharacter();
@@ -140,7 +144,7 @@ namespace ProjectS.Client.UI.Debug
         // The owner predicts both, so the second dash shows the reconcile pulling the character back.
         private void OnViewForgeDodgeOnCooldownClicked()
         {
-            PlayerCharacter ownedCharacter = FindOwnedCharacter();
+            PlayerCharacter ownedCharacter = _client.OwnedCharacter;
             if (ownedCharacter == null)
             {
                 _presenter.ShowNoOwnedCharacter();
@@ -157,19 +161,6 @@ namespace ProjectS.Client.UI.Debug
             ownedCharacter.Movement.SetInputProvider(_forgedInput);
             _forgedInput.QueueDodgeThenOneOnCooldown((dodge.InvulnerabilityTicks + dodge.CooldownTicks) / 2);
             _presenter.ShowDodgeOnCooldownQueued(TimeManager.Tick);
-        }
-
-        private PlayerCharacter FindOwnedCharacter()
-        {
-            foreach (NetworkObject spawned in _networkManager.ClientManager.Objects.Spawned.Values)
-            {
-                if (spawned.IsOwner && spawned.TryGetComponent(out PlayerCharacter character))
-                {
-                    return character;
-                }
-            }
-
-            return null;
         }
     }
 }

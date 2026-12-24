@@ -72,8 +72,14 @@ namespace ProjectS.Shared.Combat
         {
             if (!isAsServer)
             {
-                RaiseHealthChanged(new HealthChange(previous, next));
+                ShowChange(new HealthChange(previous, next));
             }
+        }
+
+        /// <summary>Tells the client's listeners of a change the server sent.</summary>
+        internal void ShowChange(HealthChange change)
+        {
+            RaiseHealthChanged(change);
         }
 
         private void RaiseHealthChanged(HealthChange change)
