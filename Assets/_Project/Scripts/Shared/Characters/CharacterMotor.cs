@@ -113,6 +113,12 @@ namespace ProjectS.Shared.Characters
             _controller.enabled = true;
         }
 
+        /// <summary>Ends the dash, as a death does. A jump goes on, so a body in the air still falls.</summary>
+        public void EndDash()
+        {
+            _dash = default;
+        }
+
         /// <summary>Ends any dash or jump, as a respawn does.</summary>
         public void Stop()
         {

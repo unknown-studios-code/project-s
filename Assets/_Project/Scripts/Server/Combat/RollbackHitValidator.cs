@@ -14,7 +14,8 @@ namespace ProjectS.Server.Combat
     /// <summary>
     /// Finds an attack's targets as its attacker saw them: rolls the arena's character colliders back to the hit's
     /// rewind tick with FishNet Pro's RollbackManager, overlaps the hitbox capsule in front of the attacker's current
-    /// server position, and returns the colliders in a <c>finally</c>. The only code that rolls colliders back.
+    /// server position, leaves out whoever stands behind something solid (<see cref="LineOfSight"/>), and returns the
+    /// colliders in a <c>finally</c>. The only code that rolls colliders back.
     /// </summary>
     /// <remarks>
     /// The arena has no layer of its own for hit colliders, so the overlap takes every layer, triggers included, and
@@ -36,6 +37,7 @@ namespace ProjectS.Server.Combat
         private readonly TimeManager _timeManager;
         private readonly Scene _arena;
         private readonly PhysicsScene _physics;
+        private readonly LineOfSight _lineOfSight;
         private readonly ArenaCharacters _characters;
         private readonly AttackDefinition _attack;
         private readonly Collider[] _overlaps;
@@ -61,6 +63,7 @@ namespace ProjectS.Server.Combat
             _characters = characters;
             _attack = attack;
             _overlaps = new Collider[(capacity * CollidersPerCharacter) + ArenaColliderAllowance];
+            _lineOfSight = new LineOfSight(_physics, capacity + ArenaColliderAllowance);
             _distancesSquared = new float[capacity];
         }
 
@@ -139,7 +142,7 @@ namespace ProjectS.Server.Combat
                 // Only the hit capsule, a child of the character, is rolled back: its position is where the attacker
                 // saw the character, while the root stays where the character is now.
                 PlayerCharacter character = overlap.GetComponentInParent<PlayerCharacter>();
-                if (character != null)
+                if (character != null && CanSee(origin, overlap))
                 {
                     Vector3 offset = overlap.transform.position - origin;
                     InsertByDistance(character.Id, (offset.x * offset.x) + (offset.z * offset.z), targets);
@@ -147,6 +150,15 @@ namespace ProjectS.Server.Combat
             }
 
             return _foundCount;
+        }
+
+        // From the middle of one body to the middle of the other: every character has the same hit capsule, so the target's
+        // also says how high the middle of the attacker is.
+        private bool CanSee(Vector3 origin, Collider hitCapsule)
+        {
+            Vector3 target = hitCapsule.bounds.center;
+            Vector3 middle = target - hitCapsule.transform.position;
+            return _lineOfSight.IsClear(origin + middle, target);
         }
 
         // Keeps the closest characters, nearest first, so a swing over its maximum targets hits the closest ones.

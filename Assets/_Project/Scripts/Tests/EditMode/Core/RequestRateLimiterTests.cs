@@ -95,6 +95,55 @@ namespace ProjectS.Tests.EditMode.Core
             );
         }
 
+        [TestCase(1u, false)]
+        [TestCase(WindowTicks - 1, false)]
+        [TestCase(WindowTicks, true)]
+        public void TryReportRefusal_TicksSinceTheLastReport_AllowsOnePerWindow(uint ticksSince, bool expected)
+        {
+            // GIVEN
+            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 2);
+            limiter.TryReportRefusal(_character, FirstTick);
+
+            // WHEN
+            bool isReported = limiter.TryReportRefusal(_character, FirstTick + ticksSince);
+
+            // THEN
+            Assert.That(isReported, Is.EqualTo(expected), "A flood gets one report per window, not one per request.");
+        }
+
+        [Test]
+        public void TryReportRefusal_FirstOfEachCharacter_IsReported()
+        {
+            // GIVEN
+            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 2);
+            limiter.TryReportRefusal(_character, FirstTick);
+
+            // WHEN
+            bool isReported = limiter.TryReportRefusal(_otherCharacter, FirstTick);
+
+            // THEN
+            Assert.That(isReported, Is.True, "One character's flood must not hide another character's.");
+        }
+
+        [Test]
+        public void TryReportRefusal_StorageOfACharacterThatLeft_ReportsTheNextOne()
+        {
+            // GIVEN
+            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 1);
+            limiter.TryReportRefusal(_character, FirstTick);
+            limiter.Remove(_character);
+
+            // WHEN
+            bool isReported = limiter.TryReportRefusal(_otherCharacter, FirstTick + 1);
+
+            // THEN
+            Assert.That(
+                isReported,
+                Is.True,
+                "A character that joins must not inherit the silence of the one that left."
+            );
+        }
+
         private static void AcquireTimes(RequestRateLimiter limiter, int count)
         {
             for (int i = 0; i < count; i++)

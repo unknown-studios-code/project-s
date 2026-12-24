@@ -150,7 +150,7 @@ namespace ProjectS.Shared.Combat
             {
                 NotifyAttackStarted(request.AimYaw);
             }
-            else
+            else if (rejection != AttackRejectionReason.OverRateAgain)
             {
                 NotifyAttackRejected(sender, rejection);
             }

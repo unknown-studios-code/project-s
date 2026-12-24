@@ -16,11 +16,14 @@ namespace ProjectS.Server.Combat
     /// <remarks>
     /// The rate is checked right after ownership, and every request that passes it counts toward it, so a client that
     /// spams the attack key is refused as over the rate whatever else is wrong with its requests. The cooldown alone
-    /// would hide the spam: it already refuses most of those requests, and only accepted attacks start it.
+    /// would hide the spam: it already refuses most of those requests, and only accepted attacks start it. A client can
+    /// send thousands of requests a second, so only the first one over the rate in a second is logged and answered; the
+    /// others are counted.
     /// </remarks>
     internal sealed class AttackHandler : IAttackHandler
     {
         private const string RequestType = nameof(AttackRequest);
+        private const string OverRateReason = nameof(AttackRejectionReason.OverRate);
 
         private static readonly ProfilerMarker _handleMarker = new("AttackHandler.Handle");
 
@@ -79,15 +82,22 @@ namespace ProjectS.Server.Combat
 
                 if (rejection != AttackRejectionReason.None)
                 {
-                    _rejectionLogger.LogRejection(
-                        new RequestRejection(receipt.Character, RequestType, rejection.ToString(), receipt.Tick)
-                    );
+                    LogRejection(receipt, rejection);
                     return rejection;
                 }
 
                 Start(receipt, request, timeline);
                 return AttackRejectionReason.None;
             }
+        }
+
+        private void LogRejection(AttackReceipt receipt, AttackRejectionReason rejection)
+        {
+            bool isRepeat = rejection == AttackRejectionReason.OverRateAgain;
+            string reason = isRepeat ? OverRateReason : rejection.ToString();
+            _rejectionLogger.LogRejection(
+                new RequestRejection(receipt.Character, RequestType, reason, receipt.Tick, isRepeat)
+            );
         }
 
         private AttackRejectionReason Check(AttackReceipt receipt, AttackRequest request, CombatTimeline timeline)
@@ -99,7 +109,9 @@ namespace ProjectS.Server.Combat
 
             if (!_rateLimiter.TryAcquire(receipt.Character, receipt.Tick))
             {
-                return AttackRejectionReason.OverRate;
+                return _rateLimiter.TryReportRefusal(receipt.Character, receipt.Tick)
+                    ? AttackRejectionReason.OverRate
+                    : AttackRejectionReason.OverRateAgain;
             }
 
             if (!_combatants.TryGetDamageable(receipt.Character, out IDamageable damageable) || damageable.IsDead)

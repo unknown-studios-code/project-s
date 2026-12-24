@@ -7,6 +7,8 @@
 //                                           hit felt while a dodged one is not?
 //   npm run playtest -- --scenario jump     jump on the spot, out of a run and into swings, dodge in the air, and cheat: how
 //                                           high and how long, do air swings count, and does the server refuse the rest?
+//   npm run playtest -- --scenario cover    let a bot swing through a pillar, swing back through it, then fight in the
+//                                           open: does the pillar protect both, and do the same swings hit without it?
 //   npm run playtest -- --scenario shots    one swing, as a series of screenshots
 //   npm run playtest -- --scenario dodge --windup-milliseconds 500
 //
@@ -34,6 +36,8 @@ const scenarios = {
   chase: { seconds: 75, bot: wanderingBot },
   dodge: { seconds: 100, bot: [] },
   jump: { seconds: 78, bot: [...wanderingBot, '-botJumpChance', '0.2'] },
+  // Against the pillar the bodies stand 2.5 m apart, so the bot has to swing from a little farther than it does by itself.
+  cover: { seconds: 56, bot: ['-botReachMeters', '2.8'] },
   shots: { seconds: 30, bot: [] },
 };
 

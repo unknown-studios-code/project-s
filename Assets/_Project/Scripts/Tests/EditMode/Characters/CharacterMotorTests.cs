@@ -144,6 +144,42 @@ namespace ProjectS.Tests.EditMode.Characters
         }
 
         [Test]
+        public void EndDash_DuringADash_LeavesNothingForAReplayToMove()
+        {
+            // GIVEN
+            _arena.Motor.StartDash(_forward);
+            _arena.Run(_still, 3);
+
+            // WHEN
+            _arena.Motor.EndDash();
+
+            // THEN
+            Assert.That(
+                (_arena.Motor.Phase, _arena.Motor.GetState().DashTicksRemaining),
+                Is.EqualTo((MovementPhase.Grounded, 0u)),
+                "A character that died in its dash stays where it fell: a state that still dashes makes every client slide it."
+            );
+        }
+
+        [Test]
+        public void EndDash_InTheAir_KeepsTheJump()
+        {
+            // GIVEN
+            _arena.Run(_still.WithJump(), 1);
+            _arena.Run(_still, 5);
+
+            // WHEN
+            _arena.Motor.EndDash();
+
+            // THEN
+            Assert.That(
+                _arena.Motor.Phase,
+                Is.EqualTo(MovementPhase.Airborne),
+                "A character that dies in the air still has to fall to the ground."
+            );
+        }
+
+        [Test]
         public void Restore_StateTakenInTheAir_ContinuesTheSameJump()
         {
             // GIVEN

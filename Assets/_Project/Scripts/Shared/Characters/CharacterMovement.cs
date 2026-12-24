@@ -167,6 +167,13 @@ namespace ProjectS.Shared.Characters
 
         private void OnTimeManagerTick()
         {
+            // Lost inputs hold a dash back while its invulnerability runs out, so a character can die with some of it left.
+            // The body no longer moves then, and the reconcile must not tell the clients that it still dashes.
+            if (_health.IsDead)
+            {
+                Motor.EndDash();
+            }
+
             ReplicateMove(BuildRequest());
             CreateReconcile();
         }
