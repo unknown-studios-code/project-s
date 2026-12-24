@@ -68,7 +68,7 @@ namespace ProjectS.Client.UI.Debug
                 DodgeQueuedText
                     + tick.ToString(CultureInfo.InvariantCulture)
                     + CooldownDodgeQueuedText
-                    + nameof(DodgeCheck.OnCooldown)
+                    + nameof(CombatActionCheck.OnCooldown)
                     + "."
             );
         }

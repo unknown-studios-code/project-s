@@ -175,7 +175,7 @@ namespace ProjectS.Client.Characters
             }
             else if (action.State == CombatActionState.Dodge)
             {
-                float dodgeTicks = _combat.DodgeRules.Value.Definition.InvulnerabilityTicks;
+                float dodgeTicks = _combat.Rules.Value.Dodge.InvulnerabilityTicks;
                 _animator.SetFloat(_dodgeTimeId, GetShownTicksSince(action.LastDodgeStartTick) / dodgeTicks);
                 PlayBody(_dodgeState, DodgeBlendSeconds);
             }
@@ -208,7 +208,7 @@ namespace ProjectS.Client.Characters
             if (isSwinging)
             {
                 float elapsedTicks = GetShownTicksSince(action.LastAttackStartTick);
-                float clipTime = SwingClipTime.GetNormalizedTime(_combat.Rules.Value.Timings, elapsedTicks);
+                float clipTime = SwingClipTime.GetNormalizedTime(_combat.Rules.Value.Attack, elapsedTicks);
                 _animator.SetFloat(_swingTimeId, clipTime);
             }
 

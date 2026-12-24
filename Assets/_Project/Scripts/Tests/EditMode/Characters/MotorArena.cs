@@ -39,8 +39,8 @@ namespace ProjectS.Tests.EditMode.Characters
             Controller = AddCharacter(new Vector3(0f, RestingHeightMeters, 0f));
             Motor = new CharacterMotor(Controller);
             var jump = new JumpDefinition(HeightMeters, AirTimeTicks);
-            Motor.SetMovementRules(new MovementRules(new MovementSettings(SpeedMetersPerSecond, 1.1f, jump)));
-            Motor.SetDodgeRules(new DodgeRules(new DodgeDefinition(30, 11, 4f)));
+            var settings = new MovementSettings(SpeedMetersPerSecond, 1.1f, jump);
+            Motor.SetMovementRules(new MovementRules(settings, new DodgeDefinition(30, 11, 4f)));
         }
 
         public CharacterController Controller { get; }

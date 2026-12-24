@@ -1,4 +1,5 @@
 using System.Numerics;
+using ProjectS.Simulation.Combat;
 
 namespace ProjectS.Simulation.Characters
 {
@@ -19,16 +20,22 @@ namespace ProjectS.Simulation.Characters
         private const int FullSpeedInputSquared = FullSpeedInput * FullSpeedInput;
 
         private readonly MovementSettings _settings;
+        private readonly DodgeDefinition _dodge;
 
         /// <summary>Initializes a new instance of the <see cref="MovementRules"/> struct.</summary>
         /// <param name="settings">The speed, the displacement tolerance and the jump the rules apply.</param>
-        public MovementRules(MovementSettings settings)
+        /// <param name="dodge">The dodge whose dash replaces running while it lasts.</param>
+        public MovementRules(MovementSettings settings, DodgeDefinition dodge)
         {
             _settings = settings;
+            _dodge = dodge;
         }
 
         /// <summary>Gets the rules of the jump, which moves a character up and down while these move it over the ground.</summary>
         public JumpRules Jump => new(_settings.Jump);
+
+        /// <summary>Gets the rules of a dodge's dash, which moves a character over the ground instead of running.</summary>
+        public DashRules Dash => new(_dodge);
 
         /// <summary>Gets the distance one tick moves a character with the given input.</summary>
         /// <param name="directionX">Input along world X, in input units. Run <see cref="CheckInput"/> first.</param>
@@ -80,14 +87,13 @@ namespace ProjectS.Simulation.Characters
         /// dash replaces running, so the dash's step is the limit instead of the running speed.
         /// </summary>
         /// <param name="displacement">How far the tick moved the character on the ground plane, in meters.</param>
-        /// <param name="dashMetersPerTick">How far one tick of the dash moves, in meters (DodgeRules.DashMetersPerTick).</param>
         /// <returns>
         /// Allowed when the displacement is at most the dash step times the tolerance ratio; otherwise rejected with
         /// <see cref="MoveRejectionReason.DisplacementAboveLimit"/>.
         /// </returns>
-        public MoveCheck CheckDashDisplacement(Vector2 displacement, float dashMetersPerTick)
+        public MoveCheck CheckDashDisplacement(Vector2 displacement)
         {
-            float limitMeters = dashMetersPerTick * _settings.DisplacementToleranceRatio;
+            float limitMeters = Dash.MetersPerTick * _settings.DisplacementToleranceRatio;
             return displacement.LengthSquared() <= limitMeters * limitMeters
                 ? MoveCheck.Allowed
                 : MoveCheck.Rejected(MoveRejectionReason.DisplacementAboveLimit);

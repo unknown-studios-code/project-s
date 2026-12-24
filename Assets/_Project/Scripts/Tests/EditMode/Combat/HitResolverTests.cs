@@ -3,6 +3,7 @@ using NUnit.Framework;
 using ProjectS.Server.Characters;
 using ProjectS.Server.Combat;
 using ProjectS.Shared.Characters;
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 using ProjectS.Tests.EditMode.Fakes;
 using UnityEngine;
@@ -24,8 +25,9 @@ namespace ProjectS.Tests.EditMode.Combat
         private static readonly CharacterId _second = new(3);
         private static readonly CharacterId _third = new(4);
 
-        // Invulnerable for 11 ticks, on cooldown for 30.
-        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, InvulnerabilityTicks, 4f));
+        private static readonly AttackTimings _attack = new(8, 3, 11, 30);
+        private static readonly DodgeDefinition _dodge = new(30, InvulnerabilityTicks, 4f);
+        private static readonly CombatActionRules _rules = new(_attack, _dodge);
 
         private CombatTimelineRegistry _combatants;
         private FakeHitValidator _validator;
@@ -43,8 +45,8 @@ namespace ProjectS.Tests.EditMode.Combat
                 RespawnTicks,
                 Capacity
             );
-            var attack = new AttackDefinition(new AttackTimings(8, 3, 11, 30), 2f, 1f, 2f, Damage, MaximumTargets);
-            _resolver = new HitResolver(_combatants, _validator, _respawner, attack, _dodgeRules, Capacity);
+            var attack = new AttackDefinition(_rules.Attack, 2f, 1f, 2f, Damage, MaximumTargets);
+            _resolver = new HitResolver(_combatants, _validator, _respawner, attack, _rules, Capacity);
         }
 
         [Test]
@@ -287,7 +289,7 @@ namespace ProjectS.Tests.EditMode.Combat
 
         private void StartDodge(CharacterId character, uint tick)
         {
-            _combatants.SetTimeline(character, _dodgeRules.StartDodge(default, tick));
+            _combatants.SetTimeline(character, _rules.StartDodge(default, tick, MovementPhase.Grounded).Timeline);
         }
 
         private void ScheduleHit(CharacterId attacker)

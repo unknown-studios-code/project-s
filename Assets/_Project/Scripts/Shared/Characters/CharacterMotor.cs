@@ -1,5 +1,4 @@
 using ProjectS.Simulation.Characters;
-using ProjectS.Simulation.Combat;
 using UnityEngine;
 
 namespace ProjectS.Shared.Characters
@@ -32,7 +31,6 @@ namespace ProjectS.Shared.Characters
         private readonly float _stepOffsetMeters;
         private readonly RaycastHit[] _below = new RaycastHit[ProbeCapacity];
 
-        private DodgeRules _dodgeRules;
         private DodgeDash _dash;
         private uint _ticksInAir;
 
@@ -68,15 +66,10 @@ namespace ProjectS.Shared.Characters
             Rules = rules;
         }
 
-        public void SetDodgeRules(DodgeRules rules)
-        {
-            _dodgeRules = rules;
-        }
-
         /// <summary>Starts the dash of a dodge, which moves the body instead of running until it ends.</summary>
         public void StartDash(MoveRequest request)
         {
-            _dash = DodgeDash.Start(_dodgeRules, request);
+            _dash = DodgeDash.Start(Rules.Value.Dash, request);
         }
 
         /// <summary>
@@ -143,7 +136,7 @@ namespace ProjectS.Shared.Characters
             System.Numerics.Vector2 displacement;
             if (_dash.IsRunning)
             {
-                displacement = _dash.GetStep(_dodgeRules);
+                displacement = _dash.GetStep(Rules.Value.Dash);
                 _dash = _dash.Advance();
             }
             else

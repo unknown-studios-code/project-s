@@ -56,9 +56,9 @@ namespace ProjectS.Client.Combat
         }
 
         /// <returns>The action as it stands on the tick, after every phase the rules have ended by then.</returns>
-        public CombatTimeline GetTimelineAt(uint tick, AttackRules attackRules, DodgeRules dodgeRules)
+        public CombatTimeline GetTimelineAt(uint tick, CombatActionRules rules)
         {
-            return dodgeRules.AdvanceTo(attackRules.AdvanceTo(_current, tick), tick);
+            return rules.AdvanceTo(_current, tick);
         }
     }
 }

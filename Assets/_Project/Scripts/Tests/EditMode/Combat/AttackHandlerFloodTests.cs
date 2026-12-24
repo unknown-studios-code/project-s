@@ -31,7 +31,7 @@ namespace ProjectS.Tests.EditMode.Combat
         public void SetUp()
         {
             var timings = new AttackTimings(8, 3, 11, 30);
-            var dodgeRules = new DodgeRules(new DodgeDefinition(30, 11, 4f));
+            var rules = new CombatActionRules(timings, new DodgeDefinition(30, 11, 4f));
             var combatants = new CombatTimelineRegistry(Capacity);
             var respawner = new CharacterRespawner(
                 new ArenaCharacters(Capacity),
@@ -42,11 +42,10 @@ namespace ProjectS.Tests.EditMode.Combat
             var attack = new AttackDefinition(timings, 2f, 1f, 2f, 10, 5);
             _rejectionLogger = new FakeRejectionLogger();
             _handler = new AttackHandler(
-                new AttackRules(timings),
-                dodgeRules,
+                rules,
                 combatants,
                 new RequestRateLimiter(MaximumRequestsPerWindow, RateWindowTicks, Capacity),
-                new HitResolver(combatants, new FakeHitValidator(), respawner, attack, dodgeRules, Capacity),
+                new HitResolver(combatants, new FakeHitValidator(), respawner, attack, rules, Capacity),
                 9,
                 _rejectionLogger
             );

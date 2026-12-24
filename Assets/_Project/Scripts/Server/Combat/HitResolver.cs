@@ -26,7 +26,7 @@ namespace ProjectS.Server.Combat
         private readonly CombatTimelineRegistry _combatants;
         private readonly IHitValidator _validator;
         private readonly CharacterRespawner _respawner;
-        private readonly DodgeRules _dodgeRules;
+        private readonly CombatActionRules _rules;
         private readonly int _damage;
         private readonly int _maximumTargets;
         private readonly PendingHit[] _pendingHits;
@@ -39,21 +39,21 @@ namespace ProjectS.Server.Combat
         private TimeManager _timeManager;
 
         /// <param name="attack">The attack whose damage and maximum targets every hit applies.</param>
-        /// <param name="dodgeRules">The dodge whose invulnerability a target's last dodge start is checked against.</param>
+        /// <param name="rules">The rules that say whether a target's last dodge still protects it.</param>
         /// <param name="capacity">Most characters in the arena at once (Network.MaximumClients).</param>
         public HitResolver(
             CombatTimelineRegistry combatants,
             IHitValidator validator,
             CharacterRespawner respawner,
             AttackDefinition attack,
-            DodgeRules dodgeRules,
+            CombatActionRules rules,
             int capacity
         )
         {
             _combatants = combatants;
             _validator = validator;
             _respawner = respawner;
-            _dodgeRules = dodgeRules;
+            _rules = rules;
             _damage = attack.Damage;
             _maximumTargets = attack.MaximumTargets;
             _pendingHits = new PendingHit[capacity];
@@ -192,7 +192,7 @@ namespace ProjectS.Server.Combat
             }
 
             // Absorbed by a dodge: the target's invulnerability covers the tick the hit resolves on.
-            if (_dodgeRules.IsInvulnerable(_combatants.GetTimeline(target), hit.HitTick))
+            if (_rules.IsInvulnerable(_combatants.GetTimeline(target), hit.HitTick))
             {
                 RaiseHitResolved(new HitResolution(hit.Attacker, target, HitOutcome.AbsorbedByDodge));
                 return;

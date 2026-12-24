@@ -2,7 +2,6 @@ using FishNet.Object.Prediction;
 using ProjectS.Server.Core;
 using ProjectS.Shared.Characters;
 using ProjectS.Simulation.Characters;
-using ProjectS.Simulation.Combat;
 using UnityEngine;
 
 namespace ProjectS.Server.Characters
@@ -17,20 +16,12 @@ namespace ProjectS.Server.Characters
 
         private readonly MovementRules _rules;
         private readonly float _tickDeltaSeconds;
-        private readonly float _dashMetersPerTick;
         private readonly IRejectionLogger _rejectionLogger;
 
-        /// <param name="dodgeRules">The dodge whose dash step limits a dashing tick.</param>
-        public MovementValidator(
-            MovementRules rules,
-            float tickDeltaSeconds,
-            DodgeRules dodgeRules,
-            IRejectionLogger rejectionLogger
-        )
+        public MovementValidator(MovementRules rules, float tickDeltaSeconds, IRejectionLogger rejectionLogger)
         {
             _rules = rules;
             _tickDeltaSeconds = tickDeltaSeconds;
-            _dashMetersPerTick = dodgeRules.DashMetersPerTick;
             _rejectionLogger = rejectionLogger;
         }
 
@@ -77,7 +68,7 @@ namespace ProjectS.Server.Characters
                 return MoveCheck.Allowed;
             }
 
-            MoveCheck check = _rules.CheckDashDisplacement(ToHorizontal(displacement), _dashMetersPerTick);
+            MoveCheck check = _rules.CheckDashDisplacement(ToHorizontal(displacement));
             LogIfRejected(tick, check);
             return check;
         }

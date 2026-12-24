@@ -11,7 +11,7 @@ namespace ProjectS.Tests.EditMode.Characters
     {
         private const float YawToleranceDegrees = 0.01f;
 
-        private static readonly MovementRules _rules = new(new MovementSettings(5f, 1.1f, default));
+        private static readonly MovementRules _rules = new(new MovementSettings(5f, 1.1f, default), default);
 
         [TestCase(0f, 1f, 0, 127)]
         [TestCase(1f, 0f, 127, 0)]

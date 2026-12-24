@@ -12,8 +12,8 @@ namespace ProjectS.Client.Bots
     /// <summary>
     /// Decides what a load-test bot does on its decision ticks: it goes after the nearest character within the engage
     /// range and attacks it within reach, dodges when a character within reach starts an attack, dodges and
-    /// jumps now and then at random, and wanders around the arena when nobody is near. Every attack and dodge it chooses passes the attack
-    /// and dodge rules the server checks, so a bot sends only requests the server accepts.
+    /// jumps now and then at random, and wanders around the arena when nobody is near. Every attack and dodge it chooses passes the
+    /// combat rules the server checks, so a bot sends only requests the server accepts.
     /// </summary>
     /// <remarks>
     /// It keeps a combat timeline of the actions it chose and checks each new one on every tick within
@@ -35,8 +35,7 @@ namespace ProjectS.Client.Bots
         private const float ArrivalMeters = 1f;
 
         private readonly BotSettings _settings;
-        private readonly AttackRules _attackRules;
-        private readonly DodgeRules _dodgeRules;
+        private readonly CombatActionRules _rules;
         private readonly Random _random;
         private CombatTimeline _timeline;
         private Vector2 _wanderDestination;
@@ -48,13 +47,11 @@ namespace ProjectS.Client.Bots
         private int _lastHealth;
         private int _largestHealthDrop;
 
-        /// <param name="attackRules">The basic attack's rules, with the timings the server sent.</param>
-        /// <param name="dodgeRules">The dodge's rules, with the ticks the server sent.</param>
-        public BotBrain(BotSettings settings, AttackRules attackRules, DodgeRules dodgeRules)
+        /// <param name="rules">The attack's and the dodge's rules, with the timings the server sent.</param>
+        public BotBrain(BotSettings settings, CombatActionRules rules)
         {
             _settings = settings;
-            _attackRules = attackRules;
-            _dodgeRules = dodgeRules;
+            _rules = rules;
             _random = new Random(settings.Seed);
         }
 
@@ -82,7 +79,7 @@ namespace ProjectS.Client.Bots
             // The server hits a windup after it accepted the attack, and the client heard of the attack after that,
             // so the hit's outcome reaches the client within a windup of now; the margin covers the clocks.
             _pendingHitCount = tick <= _pendingHitsEndTick ? _pendingHitCount + 1 : 1;
-            _pendingHitsEndTick = tick + _attackRules.Timings.WindupTicks + TimingMarginTicks;
+            _pendingHitsEndTick = tick + _rules.Attack.WindupTicks + TimingMarginTicks;
             _isThreatened |= distance <= _settings.ReachMeters;
         }
 
@@ -217,13 +214,13 @@ namespace ProjectS.Client.Bots
         {
             for (uint marginTick = GetFirstMarginTick(tick); marginTick <= tick + TimingMarginTicks; marginTick++)
             {
-                if (_attackRules.CheckAttack(AdvanceTo(marginTick), marginTick) != AttackCheck.Allowed)
+                if (!_rules.StartAttack(_timeline, marginTick).IsAllowed)
                 {
                     return false;
                 }
             }
 
-            _timeline = _attackRules.StartAttack(AdvanceTo(tick), tick);
+            _timeline = _rules.StartAttack(_timeline, tick).Timeline;
             return true;
         }
 
@@ -232,26 +229,19 @@ namespace ProjectS.Client.Bots
             uint tick = situation.Tick;
             for (uint marginTick = GetFirstMarginTick(tick); marginTick <= tick + TimingMarginTicks; marginTick++)
             {
-                CombatTimeline timeline = AdvanceTo(marginTick);
-                if (_dodgeRules.CheckDodge(timeline, marginTick, situation.Phase) != DodgeCheck.Allowed)
+                if (!_rules.StartDodge(_timeline, marginTick, situation.Phase).IsAllowed)
                 {
                     return false;
                 }
             }
 
-            _timeline = _dodgeRules.StartDodge(AdvanceTo(tick), tick);
+            _timeline = _rules.StartDodge(_timeline, tick, situation.Phase).Timeline;
             return true;
         }
 
         private static uint GetFirstMarginTick(uint tick)
         {
             return tick > TimingMarginTicks ? tick - TimingMarginTicks : 0;
-        }
-
-        // The attack rules end the attack's phases and the dodge rules end a dodge, as the server's checks do.
-        private CombatTimeline AdvanceTo(uint tick)
-        {
-            return _dodgeRules.AdvanceTo(_attackRules.AdvanceTo(_timeline, tick), tick);
         }
     }
 }

@@ -39,9 +39,10 @@ namespace ProjectS.Tests.EditMode.Combat
                 RespawnTicks,
                 Capacity
             );
-            var attack = new AttackDefinition(new AttackTimings(8, 3, 11, 30), 2f, 1f, 2f, Damage, 5);
-            var dodgeRules = new DodgeRules(new DodgeDefinition(30, 11, 4f));
-            _resolver = new HitResolver(_combatants, validator, respawner, attack, dodgeRules, Capacity);
+            var timings = new AttackTimings(8, 3, 11, 30);
+            var attack = new AttackDefinition(timings, 2f, 1f, 2f, Damage, 5);
+            var rules = new CombatActionRules(timings, new DodgeDefinition(30, 11, 4f));
+            _resolver = new HitResolver(_combatants, validator, respawner, attack, rules, Capacity);
             _combatants.Add(_attacker, new FakeDamageable(FullHealth));
         }
 

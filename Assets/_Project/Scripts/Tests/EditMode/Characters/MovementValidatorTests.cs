@@ -24,7 +24,10 @@ namespace ProjectS.Tests.EditMode.Characters
         private static readonly MoveRequest _forgedInput = new(sbyte.MaxValue, sbyte.MaxValue, 0);
 
         // A 4 m dash over 11 ticks: about 0.36 m per tick, against 0.18 m running at 5 m/s with 10% tolerance.
-        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, 11, 4f));
+        private static readonly MovementRules _rules = new(
+            new MovementSettings(SpeedMetersPerSecond, ToleranceRatio, default),
+            new DodgeDefinition(30, 11, 4f)
+        );
 
         private FakeRejectionLogger _rejectionLogger;
         private MovementValidator _validator;
@@ -33,8 +36,7 @@ namespace ProjectS.Tests.EditMode.Characters
         public void SetUp()
         {
             _rejectionLogger = new FakeRejectionLogger();
-            var rules = new MovementRules(new MovementSettings(SpeedMetersPerSecond, ToleranceRatio, default));
-            _validator = new MovementValidator(rules, TickDeltaSeconds, _dodgeRules, _rejectionLogger);
+            _validator = new MovementValidator(_rules, TickDeltaSeconds, _rejectionLogger);
         }
 
         [Test]
@@ -212,7 +214,7 @@ namespace ProjectS.Tests.EditMode.Characters
         public void ValidateDashDisplacement_OneDashStep_IsAllowed()
         {
             // GIVEN
-            var dashStep = new Vector3(_dodgeRules.DashMetersPerTick, 0f, 0f);
+            var dashStep = new Vector3(_rules.Dash.MetersPerTick, 0f, 0f);
 
             // WHEN
             MoveCheck check = _validator.ValidateDashDisplacement(Tick(ReceivedInput), dashStep);

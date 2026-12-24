@@ -14,15 +14,16 @@ namespace ProjectS.Tests.EditMode.Combat
         private const uint DodgeTick = AttackTick + 4;
         private const uint HitTick = AttackTick + WindupTicks;
 
-        private AttackRules _attackRules;
-        private DodgeRules _dodgeRules;
+        private static readonly CombatActionRules _rules = new(
+            new AttackTimings(WindupTicks, ActiveTicks, RecoveryTicks, 30),
+            new DodgeDefinition(30, DodgeTicks, 4f)
+        );
+
         private PresentedCombatTimeline _timeline;
 
         [SetUp]
         public void SetUp()
         {
-            _attackRules = new AttackRules(new AttackTimings(WindupTicks, ActiveTicks, RecoveryTicks, 30));
-            _dodgeRules = new DodgeRules(new DodgeDefinition(30, DodgeTicks, 4f));
             _timeline = new PresentedCombatTimeline();
         }
 
@@ -205,7 +206,7 @@ namespace ProjectS.Tests.EditMode.Combat
 
         private CombatActionState GetStateAt(uint tick)
         {
-            return _timeline.GetTimelineAt(tick, _attackRules, _dodgeRules).State;
+            return _timeline.GetTimelineAt(tick, _rules).State;
         }
     }
 }

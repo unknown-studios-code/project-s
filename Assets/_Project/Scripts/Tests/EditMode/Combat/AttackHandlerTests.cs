@@ -6,6 +6,7 @@ using ProjectS.Server.Combat;
 using ProjectS.Server.Core;
 using ProjectS.Shared.Characters;
 using ProjectS.Shared.Combat;
+using ProjectS.Simulation.Characters;
 using ProjectS.Simulation.Combat;
 using ProjectS.Tests.EditMode.Fakes;
 using UnityEngine;
@@ -26,7 +27,7 @@ namespace ProjectS.Tests.EditMode.Combat
         private static readonly AttackTimings _timings = new(8, 3, 11, 30);
 
         // Invulnerable for 11 ticks, on cooldown for 30.
-        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, 11, 4f));
+        private static readonly CombatActionRules _rules = new(_timings, new DodgeDefinition(30, 11, 4f));
         private static readonly CharacterId _attacker = new(42);
 
         private CombatTimelineRegistry _combatants;
@@ -51,10 +52,9 @@ namespace ProjectS.Tests.EditMode.Combat
                 Capacity
             );
             var attack = new AttackDefinition(_timings, 2f, 1f, 2f, 10, 5);
-            _hitResolver = new HitResolver(_combatants, _validator, respawner, attack, _dodgeRules, Capacity);
+            _hitResolver = new HitResolver(_combatants, _validator, respawner, attack, _rules, Capacity);
             _handler = new AttackHandler(
-                new AttackRules(_timings),
-                _dodgeRules,
+                _rules,
                 _combatants,
                 new RequestRateLimiter(MaximumRequestsPerWindow, RateWindowTicks, Capacity),
                 _hitResolver,
@@ -240,7 +240,8 @@ namespace ProjectS.Tests.EditMode.Combat
         {
             // GIVEN
             _handler.Add(_attacker, new FakeDamageable(100));
-            _combatants.SetTimeline(_attacker, _dodgeRules.StartDodge(default, ServerTick));
+            CombatTimeline dodging = _rules.StartDodge(default, ServerTick, MovementPhase.Grounded).Timeline;
+            _combatants.SetTimeline(_attacker, dodging);
             const uint afterDodgeTick = ServerTick + 11;
 
             // WHEN

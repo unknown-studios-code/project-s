@@ -34,15 +34,14 @@ namespace ProjectS.Client.Combat
         public LocalCombatController(
             PlayerCharacter character,
             ICharacterInputProvider inputProvider,
-            AttackRules attackRules,
-            DodgeRules dodgeRules,
+            CombatActionRules rules,
             TimeManager timeManager
         )
         {
             _character = character;
             _inputProvider = inputProvider;
             _timeManager = timeManager;
-            _timeline = new PredictedCombatTimeline(attackRules, dodgeRules);
+            _timeline = new PredictedCombatTimeline(rules);
 
             _timeManager.OnTick += OnTimeManagerTick;
             _character.Combat.AttackRejected += OnCombatAttackRejected;

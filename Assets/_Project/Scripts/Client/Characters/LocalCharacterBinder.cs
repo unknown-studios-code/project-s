@@ -12,7 +12,7 @@ using ProjectS.Simulation.Combat;
 namespace ProjectS.Client.Characters
 {
     /// <summary>
-    /// Gives every character this client sees the movement, attack and dodge rules the server sent, and gives the
+    /// Gives every character this client sees the movement and combat rules the server sent, and gives the
     /// character the local player owns its combat controller, which is also its movement input, and the camera. A
     /// character spawned before the settings arrive waits for them, and the owned one sends no input until it has both.
     /// </summary>
@@ -23,8 +23,7 @@ namespace ProjectS.Client.Characters
         private readonly ICharacterInputProvider _inputProvider;
         private readonly CharacterCameraRig _cameraRig;
         private MovementRules? _movementRules;
-        private AttackRules? _attackRules;
-        private DodgeRules? _dodgeRules;
+        private CombatActionRules? _combatRules;
         private PlayerCharacter _ownedCharacter;
         private LocalCombatController _combatController;
 
@@ -56,9 +55,9 @@ namespace ProjectS.Client.Characters
 
         private void OnPredictionSettingsBroadcastReceived(PredictionSettingsBroadcast settings, Channel channel)
         {
-            _movementRules = new MovementRules(settings.ToMovementSettings());
-            _attackRules = new AttackRules(settings.ToAttackTimings());
-            _dodgeRules = new DodgeRules(settings.ToDodgeDefinition());
+            var dodge = settings.ToDodgeDefinition();
+            _movementRules = new MovementRules(settings.ToMovementSettings(), dodge);
+            _combatRules = new CombatActionRules(settings.ToAttackTimings(), dodge);
 
             // Characters already spawned (other players, or this player's own) were waiting for the settings.
             foreach (NetworkObject spawned in _clientManager.Objects.Spawned.Values)
@@ -95,17 +94,15 @@ namespace ProjectS.Client.Characters
                 return;
             }
 
-            character.Movement.SetMovementRules(_movementRules.Value, _dodgeRules.Value);
-            character.Combat.SetAttackRules(_attackRules.Value);
-            character.Combat.SetDodgeRules(_dodgeRules.Value);
+            character.Movement.SetMovementRules(_movementRules.Value);
+            character.Combat.SetRules(_combatRules.Value);
             if (character == _ownedCharacter)
             {
                 StopCombatController();
                 _combatController = new LocalCombatController(
                     character,
                     _inputProvider,
-                    _attackRules.Value,
-                    _dodgeRules.Value,
+                    _combatRules.Value,
                     _timeManager
                 );
 
@@ -128,8 +125,7 @@ namespace ProjectS.Client.Characters
         {
             ForgetOwnedCharacter();
             _movementRules = null;
-            _attackRules = null;
-            _dodgeRules = null;
+            _combatRules = null;
         }
 
         private void ForgetOwnedCharacter()

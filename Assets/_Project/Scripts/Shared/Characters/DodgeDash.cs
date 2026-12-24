@@ -1,4 +1,4 @@
-using ProjectS.Simulation.Combat;
+using ProjectS.Simulation.Characters;
 
 namespace ProjectS.Shared.Characters
 {
@@ -29,25 +29,25 @@ namespace ProjectS.Shared.Characters
         public bool IsRunning => TicksRemaining > 0;
 
         /// <summary>Starts the dash a request asks for, which lasts the dodge's invulnerability window.</summary>
-        /// <param name="rules">The dodge rules the dash follows.</param>
+        /// <param name="rules">The rules the dash follows.</param>
         /// <param name="request">The request that asked for the dodge; its input and aim choose the direction.</param>
         /// <returns>
         /// A dash toward the request's direction, or backward from its aim when it holds still, quantized so every
         /// machine that starts it from the same request moves the same way.
         /// </returns>
-        public static DodgeDash Start(DodgeRules rules, MoveRequest request)
+        public static DodgeDash Start(DashRules rules, MoveRequest request)
         {
             float aimYawDegrees = MoveInputQuantization.ToYawDegrees(request.AimYaw);
-            float yawDegrees = rules.GetDashYawDegrees(request.DirectionX, request.DirectionZ, aimYawDegrees);
-            return new DodgeDash(MoveInputQuantization.QuantizeYaw(yawDegrees), rules.Definition.InvulnerabilityTicks);
+            float yawDegrees = DashRules.GetYawDegrees(request.DirectionX, request.DirectionZ, aimYawDegrees);
+            return new DodgeDash(MoveInputQuantization.QuantizeYaw(yawDegrees), rules.DurationTicks);
         }
 
         /// <summary>Gets how far the dash's next tick moves the character. Call it only while <see cref="IsRunning"/>.</summary>
-        /// <param name="rules">The dodge rules the dash was started with.</param>
+        /// <param name="rules">The rules the dash was started with.</param>
         /// <returns>The displacement on the ground plane, X then Z, in meters.</returns>
-        public System.Numerics.Vector2 GetStep(DodgeRules rules)
+        public System.Numerics.Vector2 GetStep(DashRules rules)
         {
-            return rules.GetDashDisplacement(MoveInputQuantization.ToYawDegrees(Yaw));
+            return rules.GetDisplacement(MoveInputQuantization.ToYawDegrees(Yaw));
         }
 
         /// <summary>Gets the dash after one more tick has moved by its step. Call it only while <see cref="IsRunning"/>.</summary>

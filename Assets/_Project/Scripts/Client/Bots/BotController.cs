@@ -15,7 +15,7 @@ namespace ProjectS.Client.Bots
     /// owned character and the other living characters stand, asks the <see cref="BotBrain"/> what to do and hands
     /// the intent to the <see cref="BotInputSource"/>, which the owned character reads like a player's input. It also
     /// tells the brain each time another character starts an attack. The brain starts once the owned character has
-    /// the server's attack and dodge rules, which the client's character binder gives it.
+    /// the server's combat rules, which the client's character binder gives it.
     /// </summary>
     internal sealed class BotController : IDisposable
     {
@@ -94,11 +94,10 @@ namespace ProjectS.Client.Bots
         {
             if (_brain == null && _ownedCharacter != null)
             {
-                AttackRules? attackRules = _ownedCharacter.Combat.Rules;
-                DodgeRules? dodgeRules = _ownedCharacter.Combat.DodgeRules;
-                if (attackRules.HasValue && dodgeRules.HasValue)
+                CombatActionRules? rules = _ownedCharacter.Combat.Rules;
+                if (rules.HasValue)
                 {
-                    _brain = new BotBrain(_settings, attackRules.Value, dodgeRules.Value);
+                    _brain = new BotBrain(_settings, rules.Value);
                 }
             }
 

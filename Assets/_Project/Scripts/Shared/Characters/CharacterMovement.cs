@@ -3,7 +3,6 @@ using FishNet.Object.Prediction;
 using FishNet.Transporting;
 using ProjectS.Shared.Combat;
 using ProjectS.Simulation.Characters;
-using ProjectS.Simulation.Combat;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -106,7 +105,7 @@ namespace ProjectS.Shared.Characters
         /// <summary>Gives the character, before the server spawns it, what the server moves and checks it with.</summary>
         /// <param name="id">The character's ID, named in every rejection the validator logs.</param>
         /// <param name="validator">The server's check of every movement tick.</param>
-        /// <param name="rules">The rules built from the server config's movement section.</param>
+        /// <param name="rules">The movement rules built from the server config.</param>
         [Server(UseIsStarted = true)]
         public void BindServer(CharacterId id, IMovementValidator validator, MovementRules rules)
         {
@@ -117,21 +116,17 @@ namespace ProjectS.Shared.Characters
 
         /// <summary>Gives the character, after <see cref="BindServer"/> and before the spawn, what decides its dodges.</summary>
         /// <param name="validator">The server's decision on each dodge the owner asks for.</param>
-        /// <param name="rules">The dodge rules built from the server config, which the dash follows.</param>
         [Server(UseIsStarted = true)]
-        public void BindDodge(IDodgeValidator validator, DodgeRules rules)
+        public void BindDodge(IDodgeValidator validator)
         {
             _dodgeValidator = validator;
-            Motor.SetDodgeRules(rules);
         }
 
         /// <summary>Gives the character the rules a client predicts with, built from the settings the server sent.</summary>
-        /// <param name="rules">The rules, with the server's running speed and jump.</param>
-        /// <param name="dodgeRules">The dodge rules, with the server's invulnerability and dash distance.</param>
-        public void SetMovementRules(MovementRules rules, DodgeRules dodgeRules)
+        /// <param name="rules">The rules, with the server's running speed, jump and dash.</param>
+        public void SetMovementRules(MovementRules rules)
         {
             Motor.SetMovementRules(rules);
-            Motor.SetDodgeRules(dodgeRules);
         }
 
         /// <summary>

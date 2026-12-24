@@ -48,8 +48,8 @@ namespace ProjectS.Client.Combat
         /// <returns>The timeline; Idle until the server's timings arrive, as there is nothing to time an action with.</returns>
         public CombatTimeline GetTimeline()
         {
-            return _combat.Rules.HasValue && _combat.DodgeRules.HasValue
-                ? _timeline.GetTimelineAt(_combat.TimeManager.LocalTick, _combat.Rules.Value, _combat.DodgeRules.Value)
+            return _combat.Rules.HasValue
+                ? _timeline.GetTimelineAt(_combat.TimeManager.LocalTick, _combat.Rules.Value)
                 : default;
         }
 

@@ -21,22 +21,19 @@ namespace ProjectS.Server.Combat
 
         private static readonly ProfilerMarker _tryStartMarker = new("DodgeValidator.TryStartDodge");
 
-        private readonly AttackRules _attackRules;
-        private readonly DodgeRules _dodgeRules;
+        private readonly CombatActionRules _rules;
         private readonly CombatTimelineRegistry _combatants;
         private readonly HitResolver _hitResolver;
         private readonly IRejectionLogger _rejectionLogger;
 
         public DodgeValidator(
-            AttackRules attackRules,
-            DodgeRules dodgeRules,
+            CombatActionRules rules,
             CombatTimelineRegistry combatants,
             HitResolver hitResolver,
             IRejectionLogger rejectionLogger
         )
         {
-            _attackRules = attackRules;
-            _dodgeRules = dodgeRules;
+            _rules = rules;
             _combatants = combatants;
             _hitResolver = hitResolver;
             _rejectionLogger = rejectionLogger;
@@ -52,25 +49,27 @@ namespace ProjectS.Server.Combat
 
             using (_tryStartMarker.Auto())
             {
-                CombatTimeline current = _dodgeRules.AdvanceTo(
-                    _attackRules.AdvanceTo(_combatants.GetTimeline(tick.Character), tick.Tick),
-                    tick.Tick
-                );
-
                 if (!IsAlive(tick.Character))
                 {
                     LogRejection(tick, DeadReason);
                     return false;
                 }
 
-                DodgeCheck check = _dodgeRules.CheckDodge(current, tick.Tick, tick.Phase);
-                if (check != DodgeCheck.Allowed)
+                CombatTimeline current = _rules.AdvanceTo(_combatants.GetTimeline(tick.Character), tick.Tick);
+                CombatActionResult dodge = _rules.StartDodge(current, tick.Tick, tick.Phase);
+                if (!dodge.IsAllowed)
                 {
-                    LogRejection(tick, check.ToString());
+                    LogRejection(tick, dodge.Check.ToString());
                     return false;
                 }
 
-                Start(tick, current);
+                // The hit of a Windup resolves when Active begins, so only a dodge from Windup has one still pending.
+                if (current.State == CombatActionState.Windup)
+                {
+                    _hitResolver.CancelPendingHit(tick.Character);
+                }
+
+                _combatants.SetTimeline(tick.Character, dodge.Timeline);
                 return true;
             }
         }
@@ -78,17 +77,6 @@ namespace ProjectS.Server.Combat
         private bool IsAlive(CharacterId character)
         {
             return _combatants.TryGetDamageable(character, out IDamageable damageable) && !damageable.IsDead;
-        }
-
-        private void Start(MovementTick tick, CombatTimeline current)
-        {
-            // The hit of a Windup resolves when Active begins, so only a dodge from Windup has one still pending.
-            if (current.State == CombatActionState.Windup)
-            {
-                _hitResolver.CancelPendingHit(tick.Character);
-            }
-
-            _combatants.SetTimeline(tick.Character, _dodgeRules.StartDodge(current, tick.Tick));
         }
 
         private void LogRejection(MovementTick tick, string reason)

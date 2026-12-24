@@ -12,8 +12,10 @@ namespace ProjectS.Tests.EditMode.Bots
         private const uint StartTick = 60;
         private const int FullHealth = 100;
 
-        private static readonly AttackRules _attackRules = new(new AttackTimings(8, 3, 11, 24));
-        private static readonly DodgeRules _dodgeRules = new(new DodgeDefinition(30, 11, 4f));
+        private static readonly CombatActionRules _rules = new(
+            new AttackTimings(8, 3, 11, 24),
+            new DodgeDefinition(30, 11, 4f)
+        );
 
         [TestCase(1f, MovementPhase.Grounded, true)]
         [TestCase(1f, MovementPhase.Airborne, false)]
@@ -52,7 +54,7 @@ namespace ProjectS.Tests.EditMode.Bots
         private static BotBrain CreateBrain(float jumpChance)
         {
             var settings = new BotSettings(true, 1, 6, 15f, 2.5f, 0f, jumpChance, 20f);
-            return new BotBrain(settings, _attackRules, _dodgeRules);
+            return new BotBrain(settings, _rules);
         }
 
         private static BotSituation Alone(MovementPhase phase)

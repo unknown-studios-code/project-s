@@ -1,7 +1,6 @@
 using FishNet.Object;
 using ProjectS.Shared.Combat;
 using ProjectS.Simulation.Characters;
-using ProjectS.Simulation.Combat;
 using UnityEngine;
 
 namespace ProjectS.Shared.Characters
@@ -62,13 +61,12 @@ namespace ProjectS.Shared.Characters
             _health.BindServer(maximumHealth);
         }
 
-        /// <summary>Gives the character, after <see cref="Bind"/> and before the spawn, what decides and runs its dodges.</summary>
+        /// <summary>Gives the character, after <see cref="Bind"/> and before the spawn, what decides its dodges.</summary>
         /// <param name="dodgeValidator">The server's decision on each dodge the owner asks for.</param>
-        /// <param name="dodgeRules">The dodge rules built from the server config, which the dash follows.</param>
         [Server(UseIsStarted = true)]
-        public void BindDodge(IDodgeValidator dodgeValidator, DodgeRules dodgeRules)
+        public void BindDodge(IDodgeValidator dodgeValidator)
         {
-            _movement.BindDodge(dodgeValidator, dodgeRules);
+            _movement.BindDodge(dodgeValidator);
         }
 
         /// <summary>Brings a dead character back at a spawn point with full health.</summary>
