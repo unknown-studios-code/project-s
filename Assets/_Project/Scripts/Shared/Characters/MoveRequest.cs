@@ -67,6 +67,16 @@ namespace ProjectS.Shared.Characters
             return request;
         }
 
+        /// <summary>Gets the same request holding still, for a character whose state does not let it move.</summary>
+        /// <returns>A copy with no direction; its yaw and its actions are kept.</returns>
+        public readonly MoveRequest WithoutDirection()
+        {
+            MoveRequest request = this;
+            request.DirectionX = 0;
+            request.DirectionZ = 0;
+            return request;
+        }
+
         /// <inheritdoc/>
         public readonly uint GetTick()
         {

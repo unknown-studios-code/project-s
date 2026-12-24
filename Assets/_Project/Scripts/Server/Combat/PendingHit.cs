@@ -1,4 +1,3 @@
-// cspell:words hitbox
 using FishNet.Managing.Timing;
 using ProjectS.Shared.Characters;
 

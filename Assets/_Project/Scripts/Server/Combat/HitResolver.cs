@@ -1,4 +1,3 @@
-// cspell:words hitbox Respawner
 using System;
 using FishNet.Managing.Timing;
 using ProjectS.Server.Characters;
@@ -18,6 +17,10 @@ namespace ProjectS.Server.Combat
     /// </summary>
     internal sealed class HitResolver : IDisposable
     {
+        // The rollback shows the world this many ticks before the rewind tick: the RollbackManager's Interpolation in
+        // Main.unity, which RollbackSettingsTests keeps equal to this.
+        internal const uint RollbackInterpolationTicks = 5;
+
         private static readonly ProfilerMarker _resolveMarker = new("HitResolver.ResolveDueHits");
 
         private readonly CombatTimelineRegistry _combatants;
@@ -175,12 +178,14 @@ namespace ProjectS.Server.Combat
 
         private void Strike(PendingHit hit, CharacterId target, uint tick)
         {
-            // The attacker, a target already struck by this swing (a second collider of it) and the dead are skipped.
+            // The attacker, a target already struck by this swing (a second collider of it), the dead, and a swing at
+            // the body of a target that has come back elsewhere since are skipped.
             if (
                 target.Equals(hit.Attacker)
                 || Array.IndexOf(_struckTargets, target, 0, _struckCount) >= 0
                 || !_combatants.TryGetDamageable(target, out IDamageable damageable)
                 || damageable.IsDead
+                || IsRewoundBeforeRespawn(hit, target)
             )
             {
                 return;
@@ -202,8 +207,14 @@ namespace ProjectS.Server.Combat
             {
                 _killedThisTick[_killedCount] = target;
                 _killedCount++;
-                _respawner.Schedule(target, tick);
+                _combatants.SetRespawnTick(target, _respawner.Schedule(target, tick));
             }
+        }
+
+        private bool IsRewoundBeforeRespawn(PendingHit hit, CharacterId target)
+        {
+            return _combatants.TryGetRespawnTick(target, out uint respawnTick)
+                && hit.RewindTick.Tick < respawnTick + RollbackInterpolationTicks;
         }
 
         private void RaiseHitResolved(HitResolution resolution)

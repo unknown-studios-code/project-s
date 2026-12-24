@@ -1,4 +1,3 @@
-// cspell:words hitbox
 using System;
 using FishNet.Component.ColliderRollback;
 using FishNet.Managing;
@@ -132,9 +131,17 @@ namespace ProjectS.Server.Combat
             for (int i = 0; i < overlapCount; i++)
             {
                 Collider overlap = _overlaps[i];
-                if (overlap.isTrigger && overlap.TryGetComponent(out PlayerCharacter character))
+                if (!overlap.isTrigger)
                 {
-                    Vector3 offset = character.transform.position - origin;
+                    continue;
+                }
+
+                // Only the hit capsule, a child of the character, is rolled back: its position is where the attacker
+                // saw the character, while the root stays where the character is now.
+                PlayerCharacter character = overlap.GetComponentInParent<PlayerCharacter>();
+                if (character != null)
+                {
+                    Vector3 offset = overlap.transform.position - origin;
                     InsertByDistance(character.Id, (offset.x * offset.x) + (offset.z * offset.z), targets);
                 }
             }

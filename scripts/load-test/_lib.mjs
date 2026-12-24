@@ -66,7 +66,7 @@ export function stopTranscript() {
   transcriptFile = '';
 }
 
-// Loads the git-ignored .env at the project root, where this project keeps its tokens (.env.example lists them), into
+// Loads the git-ignored .env at the project root, where this project keeps its tokens (env.example lists them), into
 // process.env. A variable already set in the shell keeps its value. Returns whether the file exists.
 export function loadProjectEnv() {
   const path = join(projectRoot, '.env');

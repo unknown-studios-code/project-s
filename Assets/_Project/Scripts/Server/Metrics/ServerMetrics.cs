@@ -4,7 +4,6 @@ using FishNet.Managing.Timing;
 using ProjectS.Server.Combat;
 using ProjectS.Server.Configuration;
 using ProjectS.Server.Core;
-using UnityEngine;
 
 namespace ProjectS.Server.Metrics
 {
@@ -42,7 +41,7 @@ namespace ProjectS.Server.Metrics
             _endpoint = new ServerMetricsEndpoint(_collector);
             if (!_endpoint.TryStart(config.Port, out string error))
             {
-                Debug.LogError(error);
+                ServerErrorLogger.LogError(error);
                 _endpoint.Dispose();
                 _endpoint = null;
             }

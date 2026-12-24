@@ -1,4 +1,3 @@
-// cspell:words Respawner
 using System;
 using FishNet.Managing.Timing;
 using ProjectS.Shared.Characters;
@@ -51,7 +50,8 @@ namespace ProjectS.Server.Characters
         }
 
         /// <summary>Schedules the respawn of a character that died on <paramref name="deathTick"/>.</summary>
-        public void Schedule(CharacterId character, uint deathTick)
+        /// <returns>The tick the character comes back on.</returns>
+        public uint Schedule(CharacterId character, uint deathTick)
         {
             // A character dies once until its respawn, so only characters that left while dead can fill the buffer.
             if (_pendingCount == _pendingCharacters.Length)
@@ -60,8 +60,10 @@ namespace ProjectS.Server.Characters
             }
 
             _pendingCharacters[_pendingCount] = character;
-            _dueTicks[_pendingCount] = deathTick + _respawnTicks;
+            uint respawnTick = deathTick + _respawnTicks;
+            _dueTicks[_pendingCount] = respawnTick;
             _pendingCount++;
+            return respawnTick;
         }
 
         /// <returns>True while the character waits for its respawn.</returns>

@@ -58,6 +58,8 @@ const progressSeconds = 60;
 const metricsTimeoutSeconds = 60;
 const maximumLostRatio = 0.05;
 const minimumAvailableMemoryRatio = 0.1;
+// What a bot is taken to use before any runs to measure: the least one has used, emulated on an Apple silicon Mac.
+const assumedBotKib = 185 * 1024;
 // netem holds 1000 delayed packets by default and drops the rest. 200 bots and the server exchange about 12,000
 // packets a second over lo, about 900 of them in flight at 75 ms, so the queue gets room for bursts.
 const netemPacketLimit = 100000;
@@ -202,18 +204,18 @@ class LoadSteps {
     return sample.hostTotalKib && sample.hostAvailableKib !== null ? sample.hostTotalKib - sample.hostAvailableKib : null;
   }
 
-  // Why adding count bots would leave less than 10% of the host's memory available, or '' when they fit or no bot runs
-  // yet to measure. Each new bot is taken to use what the running bots use on average: the memory in use now, less
-  // what was in use before the first bot, over the connected bots. Checking before the bots start keeps the host's
+  // Why adding count bots would leave less than 10% of the host's memory available, or '' when they fit. Each new bot is
+  // taken to use what the running bots use on average (the memory in use now, less what was in use before the first bot,
+  // over the connected bots), or assumedBotKib when none runs yet. Checking before the bots start keeps the host's
   // out-of-memory killer from stopping the server, which it picks first as the largest process.
   memoryShortfall(count) {
     const sample = this.readSample();
     const used = LoadSteps.usedMemoryKib(sample);
-    if (used === null || this.baselineUsedKib === null || sample.botsConnected === 0) {
+    if (used === null || this.baselineUsedKib === null) {
       return '';
     }
 
-    const perBotKib = Math.max(0, used - this.baselineUsedKib) / sample.botsConnected;
+    const perBotKib = sample.botsConnected > 0 ? Math.max(0, used - this.baselineUsedKib) / sample.botsConnected : assumedBotKib;
     const availableAfter = (sample.hostAvailableKib - count * perBotKib) / sample.hostTotalKib;
     if (availableAfter >= minimumAvailableMemoryRatio) {
       return '';
@@ -221,7 +223,7 @@ class LoadSteps {
     return (
       `${count} more bots at about ${formatNumber(perBotKib / 1024, 0)} MB each would leave ` +
       `${formatNumber(Math.max(0, 100 * availableAfter), 0)}% of the host's memory available, under 10%: ` +
-      'this host cannot run the step, so the cap it measures is the last step that held.'
+      'this host cannot run the step, so the cap it measures is the last step that held, if any.'
     );
   }
 
@@ -545,7 +547,9 @@ class LoadSteps {
     }
 
     header('load test -- results');
-    say('', formatTable(records));
+    if (records.length > 0) {
+      say('', formatTable(records));
+    }
     if (failure) {
       const stopped = unstartedStep ?? { number: records.length, bots: records[records.length - 1].Bots };
       say('red', `FAIL  stopped at step ${stopped.number} of ${this.steps.length}, ${stopped.bots} bots: ${failure}`);

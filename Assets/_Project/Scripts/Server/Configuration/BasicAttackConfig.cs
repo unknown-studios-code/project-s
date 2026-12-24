@@ -1,4 +1,3 @@
-// cspell:words hitbox
 using System;
 using ProjectS.Simulation.Combat;
 using ProjectS.Simulation.Core;

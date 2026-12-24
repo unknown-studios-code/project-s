@@ -1,4 +1,3 @@
-// cspell:words hitbox
 using ProjectS.Shared.Characters;
 
 namespace ProjectS.Server.Combat

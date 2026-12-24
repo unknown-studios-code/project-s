@@ -13,10 +13,10 @@
   },
   "Combat": {
     "BasicAttack": {
-      "WindupMilliseconds": 250,
+      "WindupMilliseconds": 550,
       "ActiveMilliseconds": 100,
       "RecoveryMilliseconds": 350,
-      "CooldownMilliseconds": 800,
+      "CooldownMilliseconds": 1100,
       "Damage": 10,
       "ReachMeters": 2,
       "RadiusMeters": 1,

@@ -106,7 +106,8 @@
           "expr": "sum by (host) (project_s_players{host=~\"$host\"})",
           "legendFormat": "{{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "5s"
         }
       ]
     },
@@ -156,7 +157,8 @@
           "expr": "sum by (host) (rate(project_s_ticks_total{host=~\"$host\"}[$__rate_interval]))",
           "legendFormat": "real {{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "5s"
         },
         {
           "datasource": {
@@ -166,7 +168,8 @@
           "expr": "max by (host) (project_s_tick_rate_configured_hertz{host=~\"$host\"})",
           "legendFormat": "configured {{host}}",
           "range": true,
-          "refId": "B"
+          "refId": "B",
+          "interval": "5s"
         }
       ]
     },
@@ -216,7 +219,8 @@
           "expr": "sum by (host) (rate(project_s_tick_duration_seconds_sum{host=~\"$host\"}[$__rate_interval])) / sum by (host) (rate(project_s_tick_duration_seconds_count{host=~\"$host\"}[$__rate_interval]))",
           "legendFormat": "average {{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "5s"
         },
         {
           "datasource": {
@@ -226,7 +230,8 @@
           "expr": "max by (host) (project_s_tick_duration_seconds_max{host=~\"$host\"})",
           "legendFormat": "longest in window {{host}}",
           "range": true,
-          "refId": "B"
+          "refId": "B",
+          "interval": "5s"
         },
         {
           "datasource": {
@@ -236,7 +241,8 @@
           "expr": "1 / max by (host) (project_s_tick_rate_configured_hertz{host=~\"$host\"})",
           "legendFormat": "tick interval {{host}}",
           "range": true,
-          "refId": "C"
+          "refId": "C",
+          "interval": "5s"
         }
       ]
     },
@@ -286,7 +292,8 @@
           "expr": "sum by (host) (rate(node_cpu_seconds_total{host=~\"$host\", mode!~\"idle|iowait\"}[$__rate_interval]))",
           "legendFormat": "{{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "15s"
         }
       ]
     },
@@ -337,7 +344,8 @@
           "expr": "sum by (host, cpu) (rate(node_cpu_seconds_total{host=~\"$host\", mode!~\"idle|iowait\"}[$__rate_interval]))",
           "legendFormat": "{{host}} cpu {{cpu}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "15s"
         }
       ]
     },
@@ -387,7 +395,8 @@
           "expr": "node_memory_MemTotal_bytes{host=~\"$host\"} - node_memory_MemAvailable_bytes{host=~\"$host\"}",
           "legendFormat": "used {{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "15s"
         },
         {
           "datasource": {
@@ -397,7 +406,8 @@
           "expr": "node_memory_MemAvailable_bytes{host=~\"$host\"}",
           "legendFormat": "available {{host}}",
           "range": true,
-          "refId": "B"
+          "refId": "B",
+          "interval": "15s"
         }
       ]
     },
@@ -447,7 +457,8 @@
           "expr": "sum by (host, groupname) (rate(namedprocess_namegroup_cpu_seconds_total{host=~\"$host\", groupname=~\"project-s-server|project-s-bot\"}[$__rate_interval]))",
           "legendFormat": "{{groupname}} {{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "15s"
         }
       ]
     },
@@ -497,7 +508,8 @@
           "expr": "sum by (host, groupname) (namedprocess_namegroup_memory_bytes{host=~\"$host\", groupname=~\"project-s-server|project-s-bot\", memtype=\"resident\"})",
           "legendFormat": "{{groupname}} {{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "15s"
         }
       ]
     },
@@ -547,7 +559,8 @@
           "expr": "sum by (host, groupname) (namedprocess_namegroup_num_threads{host=~\"$host\", groupname=~\"project-s-server|project-s-bot\"})",
           "legendFormat": "{{groupname}} {{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "15s"
         }
       ]
     },
@@ -597,7 +610,8 @@
           "expr": "sum by (host) (rate(project_s_network_sent_bytes_total{host=~\"$host\"}[$__rate_interval])) / (sum by (host) (project_s_players{host=~\"$host\"}) > 0)",
           "legendFormat": "sent {{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "5s"
         },
         {
           "datasource": {
@@ -607,7 +621,8 @@
           "expr": "sum by (host) (rate(project_s_network_received_bytes_total{host=~\"$host\"}[$__rate_interval])) / (sum by (host) (project_s_players{host=~\"$host\"}) > 0)",
           "legendFormat": "received {{host}}",
           "range": true,
-          "refId": "B"
+          "refId": "B",
+          "interval": "5s"
         }
       ]
     },
@@ -657,7 +672,8 @@
           "expr": "sum by (host) (rate(node_network_receive_bytes_total{host=~\"$host\", device!=\"lo\"}[$__rate_interval]))",
           "legendFormat": "received {{host}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "15s"
         },
         {
           "datasource": {
@@ -667,7 +683,8 @@
           "expr": "sum by (host) (rate(node_network_transmit_bytes_total{host=~\"$host\", device!=\"lo\"}[$__rate_interval]))",
           "legendFormat": "sent {{host}}",
           "range": true,
-          "refId": "B"
+          "refId": "B",
+          "interval": "15s"
         }
       ]
     },
@@ -717,7 +734,8 @@
           "expr": "sum by (request, reason) (rate(project_s_request_rejections_total{host=~\"$host\"}[$__rate_interval]))",
           "legendFormat": "{{request}} {{reason}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "5s"
         }
       ]
     },
@@ -767,7 +785,8 @@
           "expr": "sum by (outcome) (rate(project_s_hits_total{host=~\"$host\"}[$__rate_interval]))",
           "legendFormat": "{{outcome}}",
           "range": true,
-          "refId": "A"
+          "refId": "A",
+          "interval": "5s"
         }
       ]
     },

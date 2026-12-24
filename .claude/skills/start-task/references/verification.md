@@ -39,10 +39,16 @@ Required when the unit touches `ProjectS.Shared` or `ProjectS.Server`, or any re
 4. Drive the valid flow and the invalid one. Capture each player's view and read the captures. Confirm in the server's console that the invalid request was rejected and why.
 5. `stop_scenario`.
 
-## 5. Acceptance Criteria
+## 5. Playtest
 
-Go through every acceptance criterion and every Definition of Done item that code can satisfy, one by one. Next to each, write the evidence that proves it: a test name with its result, a capture path, or a console line. An item with no evidence is not done. Send it to a fix round, or, when it cannot be proven from the Editor at all, record it as unproven in the report and the pull request.
+Required when the plan gives any task of the unit a playtest scenario, or the unit touches what the existing scenarios measure: movement, combat, health, smoothing, prediction, rollback, or the server config values of those. Follow Playing It in [playtest.md](playtest.md) to the end of its list of numbers.
+
+Record every scenario's printed report. A unit with a mechanic and no scenario for it goes back to a fix-round worker.
+
+## 6. Acceptance Criteria
+
+Go through every acceptance criterion and every Definition of Done item that code can satisfy, one by one. Next to each, write the evidence that proves it: a test name with its result, a capture path, a playtest number, or a console line. An item with no evidence is not done. Send it to a fix round, or, when it cannot be proven from the Editor at all, record it as unproven in the report and the pull request.
 
 ## Clean Up
 
-Leave the Editor as you found it: Play Mode and every scenario stopped, auto tick back to what it was, no files left under `Assets/` that the unit does not ship. Captures stay in `Library/StartTask/<ID>/`.
+Leave the Editor as you found it: Play Mode and every scenario stopped, the settings a player build rewrote restored, auto tick back to what it was, no files left under `Assets/` that the unit does not ship. Captures stay in `Library/StartTask/<ID>/`.

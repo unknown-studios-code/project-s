@@ -1,4 +1,3 @@
-// cspell:words Prometheus
 using System;
 using System.Globalization;
 using NUnit.Framework;

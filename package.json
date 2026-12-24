@@ -67,6 +67,7 @@
     "load-test:status": "node scripts/load-test/get-bot-status.mjs",
     "load-test:stop": "node scripts/load-test/stop-bots.mjs && node scripts/load-test/stop-server.mjs",
     "ops:alloy": "node scripts/load-test/start-alloy.mjs",
+    "playtest": "node scripts/playtest/run-playtest.mjs",
     "prepare": "husky && dotnet tool restore",
     "unity:console": "node scripts/unity/console.mjs",
     "unity:console:mark": "node scripts/unity/console.mjs --mark",

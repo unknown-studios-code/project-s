@@ -14,7 +14,7 @@ Invoke the `open-pull-request` skill on the unit's branch. It pushes, writes the
 
 Give it what only this run knows:
 
-- The Verification section: the commands, the EditMode and PlayMode counts, and what each capture proved, by path.
+- The Verification section: the commands, the EditMode and PlayMode counts, the playtest's numbers per scenario, and what each capture proved, by path.
 - Every decision the run made that the task left open, under Key Technical Decisions.
 - For an epic's story unit, every task the branch delivers, so `open-pull-request` writes `Branch` and `Pull Request` on each task and on the story.
 

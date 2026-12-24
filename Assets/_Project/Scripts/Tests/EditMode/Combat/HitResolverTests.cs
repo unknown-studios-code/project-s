@@ -1,4 +1,3 @@
-// cspell:words Respawner hitbox
 using FishNet.Managing.Timing;
 using NUnit.Framework;
 using ProjectS.Server.Characters;

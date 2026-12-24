@@ -94,10 +94,11 @@ Use the `track-task` skill for every read: query by `userDefined:ID`, never by s
 3. Read one or two neighbouring files in each destination folder for the established naming and structure.
 4. Note which `.claude/rules/` files govern each task's files, by their `paths:`. `file-naming.md` applies to any content asset.
 5. Invoke the `unity:using-unity` skill once, and from its index pick, for each task, the Unity skills whose topic the task touches (for example `create-ui` for a screen, `localize-unity-project` for table entries, `unity-pipeline` for Editor commands). Read each chosen skill file far enough to know what it would have the worker do, and note every step that conflicts with [Unity skills](#unity-skills).
+6. Decide each task's **playtest scenario**. A task that adds or changes a _mechanic_ extends the automated playtest, whether or not its page asks for it. A mechanic is anything a player does, or has done to them, in real time: movement, an attack, a skill, a dodge, a creature's behavior, or a value that tunes one. Read [references/playtest.md](references/playtest.md), then write down the scenario the task adds or extends and the numbers it must print. Every other task gets "none" and the reason.
 
 **Show the plan once**, then go straight to step 4:
 
-- The tree: epic → stories → tasks, each with ID, title, ready or skipped, its unit, and its Unity skills.
+- The tree: epic → stories → tasks, each with ID, title, ready or skipped, its unit, its Unity skills, and its playtest scenario or "none".
 - The units in order, each with its branch name.
 - The grounding table:
 
@@ -129,7 +130,7 @@ When every ready task of the unit is committed, follow [references/verification.
 - **Goal**: the ID, its title, and whether it is fully delivered.
 - **Units**: per branch, its PR link, merge state, the tasks it delivered, and the commits.
 - **Grounding**: the table from step 3.
-- **Evidence**: per unit, the test counts (EditMode, PlayMode), the checks run, and what each capture in `Library/StartTask/<ID>/` showed.
+- **Evidence**: per unit, the test counts (EditMode, PlayMode), the checks run, the playtest's numbers, and what each capture in `Library/StartTask/<ID>/` showed.
 - **Decisions**: every choice the run made that the task left open.
 - **Skipped and stopped**: each skipped task and why, and the stop condition if the run ended on one, with the exact state it left (branch, PR, auto-merge armed or not).
 - **Notion**: every status, `Assignee`, `Branch` and `Pull Request` written, and every page left with another person as `Assignee`.
@@ -143,6 +144,7 @@ Dispatch with `subagent_type: "task-worker"`, passing `model` and `effort` from 
 - The **resolved** paths, assembly names and type names from the grounding table, never the task's placeholder names.
 - The files to read first, by path, and the `.claude/rules/` files that govern its files, by path. When you point at an exemplar, say which rules it does not follow.
 - The Unity skills chosen in step 3, by name and by their file in the `unity:using-unity` index, with the steps of each that do not apply here and why (see [Unity skills](#unity-skills)).
+- The playtest scenario chosen in step 3 and the numbers it must print, with `.claude/skills/start-task/references/playtest.md` among the files to read first and `scripts/playtest/` inside the boundary. It is part of the task, not an extra.
 - The GDD facts it needs, quoted, with the chapter title.
 - Decisions already taken in earlier tasks of this run that it must build on.
 - The boundary: the files it may touch, and that it does not commit, push, branch, or write to Notion.

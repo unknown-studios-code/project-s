@@ -12,7 +12,8 @@ namespace ProjectS.Client.Combat
     /// the same rules the server uses against a local timeline of the character's combat states. Each tick it takes
     /// the attack press the input provider kept, then plays the swing at once and sends the request; the outcome is
     /// not predicted, and a refusal from the server gives back the attack it counted locally, so the next press is not
-    /// held back by a cooldown the server never started; a dodge predicted since that attack stays counted.
+    /// held back by a cooldown the server never started; a dodge predicted since that attack stays counted. A refused
+    /// dodge is given back the same way.
     /// </summary>
     /// <remarks>
     /// It is also the owned character's movement input: it passes the provider's requests through and keeps a dodge
@@ -30,6 +31,7 @@ namespace ProjectS.Client.Combat
         private readonly TimeManager _timeManager;
         private CombatTimeline _timeline;
         private CombatTimeline _timelineBeforeAttack;
+        private CombatTimeline _timelineBeforeDodge;
 
         public LocalCombatController(
             PlayerCharacter character,
@@ -47,12 +49,14 @@ namespace ProjectS.Client.Combat
 
             _timeManager.OnTick += OnTimeManagerTick;
             _character.Combat.AttackRejected += OnCombatAttackRejected;
+            _character.Combat.DodgeRejected += OnCombatDodgeRejected;
         }
 
         public void Dispose()
         {
             _timeManager.OnTick -= OnTimeManagerTick;
             _character.Combat.AttackRejected -= OnCombatAttackRejected;
+            _character.Combat.DodgeRejected -= OnCombatDodgeRejected;
         }
 
         /// <summary>Gets the provider's request, keeping its dodge press only when a dodge may start on this tick.</summary>
@@ -72,6 +76,7 @@ namespace ProjectS.Client.Combat
                 return request.WithoutDodge();
             }
 
+            _timelineBeforeDodge = _timeline;
             _timeline = _dodgeRules.StartDodge(current, tick);
             return request;
         }
@@ -103,6 +108,34 @@ namespace ProjectS.Client.Combat
                 : beforeAttack;
         }
 
+        /// <summary>
+        /// Gets the timeline without the dodge the server refused: the one from before it, plus an attack started
+        /// since, so dropping the dodge does not let the next press attack inside that attack's cooldown.
+        /// </summary>
+        /// <param name="current">The timeline as it stands.</param>
+        /// <param name="beforeDodge">The timeline just before the last dodge started.</param>
+        /// <param name="refusedTick">The local tick of the refused dodge.</param>
+        /// <returns>
+        /// The timeline the client would have without that dodge; <paramref name="current"/> when its last dodge is
+        /// another one.
+        /// </returns>
+        internal static CombatTimeline UndoDodge(CombatTimeline current, CombatTimeline beforeDodge, uint refusedTick)
+        {
+            if (!current.HasDodged || current.LastDodgeStartTick != refusedTick)
+            {
+                return current;
+            }
+
+            bool hasAttackedSinceDodge =
+                current.HasAttacked
+                && (!beforeDodge.HasAttacked || current.LastAttackStartTick != beforeDodge.LastAttackStartTick);
+
+            // The attack restarts from its Windup, the phase its start tick counts from; the next advance moves it on.
+            return hasAttackedSinceDodge
+                ? beforeDodge.WithAttackStart(CombatActionState.Windup, current.LastAttackStartTick)
+                : beforeDodge;
+        }
+
         private void OnTimeManagerTick()
         {
             using (_tickMarker.Auto())
@@ -132,6 +165,11 @@ namespace ProjectS.Client.Combat
             // Every reason means the same here: the server did not start the attack this client counted.
             _ = reason;
             _timeline = UndoAttack(_timeline, _timelineBeforeAttack);
+        }
+
+        private void OnCombatDodgeRejected(uint requestTick)
+        {
+            _timeline = UndoDodge(_timeline, _timelineBeforeDodge, requestTick);
         }
 
         // The attack rules end the attack's phases and the dodge rules end a dodge, as the server's checks do.
