@@ -1079,7 +1079,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _maximumRollbackTime: 1.25
-  Interpolation: 2
+  Interpolation: 5
 --- !u!114 &1885652110
 MonoBehaviour:
   m_ObjectHideFlags: 0

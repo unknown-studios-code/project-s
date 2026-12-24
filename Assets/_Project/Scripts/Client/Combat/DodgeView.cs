@@ -42,6 +42,7 @@ namespace ProjectS.Client.Combat
         private void OnEnable()
         {
             _combat.DodgeStarted += OnCombatDodgeStarted;
+            _combat.DodgeRejected += OnCombatDodgeRejected;
         }
 
         private void Update()
@@ -55,8 +56,7 @@ namespace ProjectS.Client.Combat
             {
                 if (_combat.TimeManager.LocalTick >= _invulnerabilityEndTick)
                 {
-                    SetBlock(_clearBlock);
-                    _isInvulnerable = false;
+                    Clear();
                 }
             }
         }
@@ -64,8 +64,8 @@ namespace ProjectS.Client.Combat
         private void OnDisable()
         {
             _combat.DodgeStarted -= OnCombatDodgeStarted;
-            SetBlock(_clearBlock);
-            _isInvulnerable = false;
+            _combat.DodgeRejected -= OnCombatDodgeRejected;
+            Clear();
         }
 
         private void OnCombatDodgeStarted()
@@ -80,6 +80,19 @@ namespace ProjectS.Client.Combat
             _invulnerabilityEndTick = _combat.TimeManager.LocalTick + invulnerabilityTicks;
             SetBlock(_invulnerableBlock);
             _isInvulnerable = true;
+        }
+
+        private void OnCombatDodgeRejected(uint requestTick)
+        {
+            // The server never started the dodge, so the character it hits must not look invulnerable.
+            _ = requestTick;
+            Clear();
+        }
+
+        private void Clear()
+        {
+            SetBlock(_clearBlock);
+            _isInvulnerable = false;
         }
 
         private void SetBlock(MaterialPropertyBlock block)

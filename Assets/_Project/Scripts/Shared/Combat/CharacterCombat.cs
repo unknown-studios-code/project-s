@@ -41,6 +41,12 @@ namespace ProjectS.Shared.Combat
         public event Action DodgeStarted;
 
         /// <summary>
+        /// Raised on the owner when the server refuses a dodge its movement predicted. The payload is the owner's local
+        /// tick (TimeManager.LocalTick) of the request that asked for it.
+        /// </summary>
+        public event Action<uint> DodgeRejected;
+
+        /// <summary>
         /// Gets the attack rules a client presents swings with, built from the timings the server sent; null on the
         /// server and until the settings arrive.
         /// </summary>
@@ -170,6 +176,20 @@ namespace ProjectS.Shared.Combat
             RaiseDodgeStarted();
         }
 
+        /// <summary>
+        /// Tells the owner that the server refused a dodge it predicted. The reconcile takes back the dash; this gives
+        /// back the cooldown the owner counted, which it would otherwise wait out for a dodge that never happened.
+        /// </summary>
+        /// <param name="target">The owner's connection, which FishNet sends the call to.</param>
+        /// <param name="requestTick">The tick of the refused request, <see cref="MoveRequest.GetTick"/>.</param>
+        [TargetRpc]
+        public void NotifyDodgeRejected(NetworkConnection target, uint requestTick)
+        {
+            // FishNet requires the target connection in the signature and sends the call to it; the body runs there.
+            _ = target;
+            RaiseDodgeRejected(requestTick);
+        }
+
         [ObserversRpc(ExcludeOwner = true)]
         private void NotifyAttackStarted(ushort aimYaw)
         {
@@ -197,6 +217,11 @@ namespace ProjectS.Shared.Combat
         private void RaiseDodgeStarted()
         {
             DodgeStarted?.Invoke();
+        }
+
+        private void RaiseDodgeRejected(uint requestTick)
+        {
+            DodgeRejected?.Invoke(requestTick);
         }
     }
 }

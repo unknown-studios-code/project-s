@@ -1,4 +1,3 @@
-// cspell:words Respawner
 using System.Linq;
 using FishNet.Managing.Timing;
 using FishNet.Object.Prediction;

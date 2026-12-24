@@ -6,7 +6,7 @@
 //
 // Alloy scrapes the dedicated server's /metrics, the host and the server and bot processes, tails the server log and
 // pushes everything to Grafana Cloud. Install Alloy on the host first (ops/grafana/README.md). The Grafana Cloud URLs,
-// users and token are read from the variables below, set in the project's .env (.env.example) or the shell, and
+// users and token are read from the variables below, set in the project's .env (env.example) or the shell, and
 // handed to the host for this run only (WSLENV for WSL, docker exec --env by name for Docker); this script never
 // prints or writes them. Alloy keeps its state in /var/tmp/project-s-alloy.
 import { header, hostOptions, loadProjectEnv, parseOptions, projectRoot, resolveHost, resolveProjectPath, runWhenMain, say } from './_lib.mjs';

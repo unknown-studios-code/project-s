@@ -51,7 +51,7 @@ namespace ProjectS.Tests.EditMode.Configuration
         public void TryParse_CooldownBelowWindupActiveAndRecovery_IsRejectedNamingTheKey()
         {
             // GIVEN
-            string text = CommittedTextWith("CooldownMilliseconds", 699);
+            string text = CommittedTextWith("CooldownMilliseconds", GetCommittedSwingMilliseconds() - 1);
             var errors = new List<string>();
 
             // WHEN
@@ -65,7 +65,7 @@ namespace ProjectS.Tests.EditMode.Configuration
         public void TryParse_CooldownEqualToWindupActiveAndRecovery_IsAccepted()
         {
             // GIVEN
-            string text = CommittedTextWith("CooldownMilliseconds", 700);
+            string text = CommittedTextWith("CooldownMilliseconds", GetCommittedSwingMilliseconds());
             var errors = new List<string>();
 
             // WHEN
@@ -75,7 +75,7 @@ namespace ProjectS.Tests.EditMode.Configuration
             Assert.That(
                 errors,
                 Is.Empty,
-                "A cooldown of exactly 250 + 100 + 350 ms lets the next attack start as the recovery ends."
+                "A cooldown of exactly the windup, active and recovery lets the next attack start as the recovery ends."
             );
         }
 
@@ -151,6 +151,18 @@ namespace ProjectS.Tests.EditMode.Configuration
 
             // THEN
             ConfigSchemaAssert.IsRejectedNamingTheKey(isValid, errors, key);
+        }
+
+        // Read from the committed file, so tuning the attack does not move the boundary these tests check.
+        private static int GetCommittedSwingMilliseconds()
+        {
+            ServerConfigParser.TryParse(
+                File.ReadAllText(CommittedFilePath),
+                out ServerConfig config,
+                new List<string>()
+            );
+            BasicAttackConfig attack = config.Combat.BasicAttack;
+            return attack.WindupMilliseconds + attack.ActiveMilliseconds + attack.RecoveryMilliseconds;
         }
 
         // A key's first appearance in the file is the one replaced. The basic attack comes before the dodge, so a name

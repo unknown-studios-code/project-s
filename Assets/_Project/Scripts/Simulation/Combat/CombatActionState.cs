@@ -1,4 +1,3 @@
-// cspell:words hitbox
 namespace ProjectS.Simulation.Combat
 {
     /// <summary>

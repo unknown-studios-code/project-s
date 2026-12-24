@@ -199,24 +199,30 @@ namespace ProjectS.Shared.Characters
                 return;
             }
 
+            // Dead is a state the server knows, not a forged request, so the direction is dropped without a log line; a
+            // dodge asked for while dead is still refused and logged, like an attack.
             var tick = new MovementTick(_characterId, TimeManager.Tick, state);
-
-            // The dodge is decided on its own checks, so one asked for while dead is refused and logged like an attack.
-            if (request.IsDodgePressed && _dodgeValidator.TryStartDodge(tick))
+            MoveRequest received = _health.IsDead ? request.WithoutDirection() : request;
+            var checker = new MoveRequestChecker(_validator, _dodgeValidator);
+            MoveRequest accepted = checker.GetAcceptedRequest(tick, received, GetCurrentYaw());
+            if (accepted.IsDodgePressed)
             {
-                _dash = DodgeDash.Start(_dodgeRules, request);
+                _dash = DodgeDash.Start(_dodgeRules, accepted);
                 _combat.NotifyDodgeStarted();
             }
+            else if (request.IsDodgePressed && !state.ContainsReplayed())
+            {
+                _combat.NotifyDodgeRejected(Owner, request.GetTick());
+            }
 
-            // Dead is a state the server knows, not a forged request, so the input is dropped without a log line.
-            if (_health.IsDead || !_validator.ValidateInput(tick, request).IsAllowed)
+            if (_health.IsDead)
             {
                 return;
             }
 
             bool isDashing = _dash.IsRunning;
             transform.GetPositionAndRotation(out Vector3 startPosition, out Quaternion startRotation);
-            Apply(request);
+            Apply(accepted);
 
             Vector3 displacement = transform.position - startPosition;
             MoveCheck check = isDashing

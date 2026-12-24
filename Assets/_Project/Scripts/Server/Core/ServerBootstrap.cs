@@ -1,5 +1,5 @@
 // FishNet's namespace for scene loading is spelled this way.
-// cspell:words Scened Respawner netem
+// cspell:words Scened
 using System;
 using System.Collections.Generic;
 using FishNet.Managing;
@@ -277,7 +277,7 @@ namespace ProjectS.Server.Core
         {
             foreach (string error in errors)
             {
-                Debug.LogError(error);
+                ServerErrorLogger.LogError(error);
             }
 
             Application.Quit(exitCode);

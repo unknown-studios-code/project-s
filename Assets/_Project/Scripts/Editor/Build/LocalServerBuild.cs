@@ -9,7 +9,7 @@ namespace ProjectS.Editor.Build
 {
     /// <summary>
     /// Builds the dedicated server for the operating system the Editor runs on, from that system's server build
-    /// profile, without making the profile active: the Editor keeps compiling as a client, so Play Mode and Multiplayer
+    /// profile, without leaving the profile active: the Editor goes back to the profile it had, so Play Mode and Multiplayer
     /// Play Mode still work. Development runs this native server; load tests and production run the Linux server.
     /// npm run dev:server:build calls it, through the open Editor or a batch-mode one.
     /// </summary>
@@ -126,7 +126,7 @@ namespace ProjectS.Editor.Build
             };
 
             StandaloneBuildSubtarget editorSubtarget = EditorUserBuildSettings.standaloneBuildSubtarget;
-            BuildSummary summary = BuildPipeline.BuildPlayer(options).summary;
+            BuildSummary summary = BuildWithoutActiveProfile(options);
             // The build leaves the Editor on the Server subtarget, which would compile it as a server and break Play Mode.
             BuildSubtargetRestorer.RestoreLater(editorSubtarget);
 
@@ -134,6 +134,23 @@ namespace ProjectS.Editor.Build
                 $"Server build {profileName} ({buildOptions}): {summary.result}, {summary.totalErrors} errors, output {summary.outputPath}."
             );
             return summary.result == BuildResult.Succeeded;
+        }
+
+        // A build strips objects by the multiplayer role of the active profile, whatever subtarget the options name: with
+        // a client profile active, the server would lose its ServerBootstrap and run without ever listening.
+        private static BuildSummary BuildWithoutActiveProfile(BuildPlayerOptions options)
+        {
+            var activeProfile = BuildProfile.GetActiveBuildProfile();
+            BuildProfile.SetActiveBuildProfile(null);
+
+            try
+            {
+                return BuildPipeline.BuildPlayer(options).summary;
+            }
+            finally
+            {
+                BuildProfile.SetActiveBuildProfile(activeProfile);
+            }
         }
     }
 }

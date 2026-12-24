@@ -57,6 +57,65 @@ namespace ProjectS.Tests.EditMode.Combat
             );
         }
 
+        [Test]
+        public void UndoDodge_RefusedDodge_LetsTheNextPressDodgeAtOnce()
+        {
+            // GIVEN
+            CombatTimeline beforeDodge = _attackRules.StartAttack(default, AttackTick);
+            CombatTimeline dodging = _dodgeRules.StartDodge(beforeDodge, DodgeTick);
+            const uint nextPressTick = AttackTick + 22;
+
+            // WHEN
+            CombatTimeline undone = LocalCombatController.UndoDodge(dodging, beforeDodge, DodgeTick);
+
+            // THEN
+            CombatTimeline current = _dodgeRules.AdvanceTo(
+                _attackRules.AdvanceTo(undone, nextPressTick),
+                nextPressTick
+            );
+            Assert.That(
+                _dodgeRules.CheckDodge(current, nextPressTick),
+                Is.EqualTo(DodgeCheck.Allowed),
+                "A dodge the server refused never started its cooldown, so the client must not hold back the next one."
+            );
+        }
+
+        [Test]
+        public void UndoDodge_AttackStartedSinceTheRefusedDodge_KeepsTheAttackAndDropsTheDodge()
+        {
+            // GIVEN
+            CombatTimeline dodging = _dodgeRules.StartDodge(default, DodgeTick);
+            const uint attackTick = DodgeTick + 11;
+            CombatTimeline attacking = _attackRules.StartAttack(_dodgeRules.AdvanceTo(dodging, attackTick), attackTick);
+
+            // WHEN
+            CombatTimeline undone = LocalCombatController.UndoDodge(attacking, default, DodgeTick);
+
+            // THEN
+            Assert.That(
+                (undone.State, undone.LastAttackStartTick, undone.HasDodged),
+                Is.EqualTo((CombatActionState.Windup, attackTick, false)),
+                "A refused dodge must give back only the dodge: the attack started after it keeps its cooldown."
+            );
+        }
+
+        [Test]
+        public void UndoDodge_RefusalOfAnotherDodge_ChangesNothing()
+        {
+            // GIVEN
+            CombatTimeline dodging = _dodgeRules.StartDodge(default, DodgeTick);
+
+            // WHEN
+            CombatTimeline undone = LocalCombatController.UndoDodge(dodging, default, EarlierDodgeTick);
+
+            // THEN
+            Assert.That(
+                undone,
+                Is.EqualTo(dodging),
+                "A refusal names the tick of its dodge; one for another dodge must not cancel the last one."
+            );
+        }
+
         // The controller advances its timeline to the attack tick before it starts the attack, as here.
         private static CombatTimeline IdleAfterAnEarlierDodge()
         {

@@ -1,4 +1,3 @@
-// cspell:words hitbox
 namespace ProjectS.Client.Bots
 {
     /// <summary>

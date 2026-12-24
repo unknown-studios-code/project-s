@@ -12,7 +12,6 @@ GameObject:
   - component: {fileID: 996996015432662571}
   - component: {fileID: 4330055944819661905}
   - component: {fileID: 951519998928710478}
-  - component: {fileID: 5463993169737135145}
   - component: {fileID: 6032282126025633111}
   - component: {fileID: 7027191039273105163}
   - component: {fileID: 5217716173205263358}
@@ -42,6 +41,7 @@ Transform:
   m_Children:
   - {fileID: 6072164946744446750}
   - {fileID: 665878901486303961}
+  - {fileID: 7195418839030382644}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &996996015432662571
@@ -144,29 +144,6 @@ CharacterController:
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 0.9, z: 0}
---- !u!136 &5463993169737135145
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1322512669811056401}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.35
-  m_Height: 1.8
-  m_Direction: 1
-  m_Center: {x: 0, y: 0.9, z: 0}
 --- !u!114 &6032282126025633111
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -235,7 +212,7 @@ MonoBehaviour:
   _physicsType: 1
   _boundingBoxSize: {x: 3, y: 3, z: 3}
   _colliderParents:
-  - {fileID: 1322512669811056401}
+  - {fileID: 4548190989032525912}
 --- !u!114 &8939853924078627736
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -326,6 +303,61 @@ Transform:
   - {fileID: 5097079053801836056}
   m_Father: {fileID: 1299870135411599642}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4548190989032525912
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7195418839030382644}
+  - component: {fileID: 7674597543423148181}
+  m_Layer: 0
+  m_Name: HitCapsule
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7195418839030382644
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4548190989032525912}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1299870135411599642}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &7674597543423148181
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4548190989032525912}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.35
+  m_Height: 1.8
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.9, z: 0}
 --- !u!1 &5469893256526377061
 GameObject:
   m_ObjectHideFlags: 0
@@ -546,7 +578,7 @@ MonoBehaviour:
   _spectatorMovementSettings:
     EnableTeleport: 1
     TeleportThreshold: 3
-    AdaptiveInterpolationValue: 3
-    InterpolationValue: 2
+    AdaptiveInterpolationValue: 0
+    InterpolationValue: 3
     SmoothedProperties: 4294967295
     SnapNonSmoothedProperties: 0

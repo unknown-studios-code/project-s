@@ -1,0 +1,641 @@
+# What the load tests' Grafana Cloud stack runs, exported from its Alerting provisioning API on 2026-12-24. A record, not
+# a source: change the rules in server-metrics-rules.yaml and server-log-rules.yaml, apply them to the stack, then export
+# again (ops/grafana/README.md, "Alert rules"). It names the contact point only, never its address.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: project-s-server
+    folder: Project S/server-metrics-rules.yaml
+    interval: 1m
+    rules:
+      - uid: 6f5680e7-cb93-5388-b4c6-26adf2d8beb0
+        title: ProjectSTickRateLow
+        condition: threshold
+        data:
+          - refId: query
+            queryType: prometheus
+            relativeTimeRange:
+              from: 660
+              to: 60
+            datasourceUid: grafanacloud-prom
+            model:
+              datasource:
+                type: prometheus
+                uid: grafanacloud-prom
+              expr: sum by (host) (rate(project_s_ticks_total[1m])) < 0.95 * max by (host) (project_s_tick_rate_configured_hertz)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: query
+          - refId: prometheus_math
+            queryType: math
+            datasourceUid: __expr__
+            model:
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: is_number($query) || 1
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: prometheus_math
+              type: math
+          - refId: threshold
+            queryType: threshold
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: prometheus_math
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: threshold
+              type: threshold
+        noDataState: OK
+        execErrState: OK
+        for: 2m
+        annotations:
+          description: The dedicated server ran {{ $value | humanize }} ticks per second for 2 minutes, under 95% of the rate its TimeManager is set to.
+          summary: Tick rate below 95% of the configured rate on {{ $labels.host }}
+        labels:
+          __converted_prometheus_rule__: "true"
+          service: project-s-server
+          severity: critical
+        isPaused: false
+        missing_series_evals_to_resolve: 1
+      - uid: cfd1b632-6c39-5a9e-ad60-ec19b82b55d0
+        title: ProjectSServerMemoryGrowing
+        condition: threshold
+        data:
+          - refId: query
+            queryType: prometheus
+            relativeTimeRange:
+              from: 660
+              to: 60
+            datasourceUid: grafanacloud-prom
+            model:
+              datasource:
+                type: prometheus
+                uid: grafanacloud-prom
+              expr: deriv(namedprocess_namegroup_memory_bytes{groupname="project-s-server", memtype="resident"}[30m]) > 16384 and on (host) (time() - namedprocess_namegroup_oldest_start_time_seconds{groupname="project-s-server"}) > 1800 and on (host) min_over_time(namedprocess_namegroup_num_procs{groupname="project-s-server"}[30m]) > 0
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: query
+          - refId: prometheus_math
+            queryType: math
+            datasourceUid: __expr__
+            model:
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: is_number($query) || 1
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: prometheus_math
+              type: math
+          - refId: threshold
+            queryType: threshold
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: prometheus_math
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: threshold
+              type: threshold
+        noDataState: OK
+        execErrState: OK
+        for: 5m
+        annotations:
+          description: "The dedicated server's resident memory grew {{ $value | humanize1024 }}B per second over the last 30 minutes: look for a leak."
+          summary: Server resident memory growing on {{ $labels.host }}
+        labels:
+          __converted_prometheus_rule__: "true"
+          service: project-s-server
+          severity: warning
+        isPaused: false
+        missing_series_evals_to_resolve: 1
+      - uid: 44c921e6-c2a8-5eca-9f8e-65fa8f9fdbb5
+        title: ProjectSTickDurationHigh
+        condition: threshold
+        data:
+          - refId: query
+            queryType: prometheus
+            relativeTimeRange:
+              from: 660
+              to: 60
+            datasourceUid: grafanacloud-prom
+            model:
+              datasource:
+                type: prometheus
+                uid: grafanacloud-prom
+              expr: sum by (host) (rate(project_s_tick_duration_seconds_sum[1m])) / sum by (host) (rate(project_s_tick_duration_seconds_count[1m])) > 0.5 / max by (host) (project_s_tick_rate_configured_hertz)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: query
+          - refId: prometheus_math
+            queryType: math
+            datasourceUid: __expr__
+            model:
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: is_number($query) || 1
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: prometheus_math
+              type: math
+          - refId: threshold
+            queryType: threshold
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: prometheus_math
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: threshold
+              type: threshold
+        noDataState: OK
+        execErrState: OK
+        for: 5m
+        annotations:
+          description: "Ticks averaged {{ $value | humanizeDuration }} for 5 minutes, more than half the tick interval: the server is close to dropping ticks."
+          summary: Average tick above half the tick interval on {{ $labels.host }}
+        labels:
+          __converted_prometheus_rule__: "true"
+          service: project-s-server
+          severity: warning
+        isPaused: false
+        missing_series_evals_to_resolve: 1
+      - uid: dbddf9cc-8e1d-569a-b7b1-9ce6a6f9f2ef
+        title: ProjectSHostMemoryLow
+        condition: threshold
+        data:
+          - refId: query
+            queryType: prometheus
+            relativeTimeRange:
+              from: 660
+              to: 60
+            datasourceUid: grafanacloud-prom
+            model:
+              datasource:
+                type: prometheus
+                uid: grafanacloud-prom
+              expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: query
+          - refId: prometheus_math
+            queryType: math
+            datasourceUid: __expr__
+            model:
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: is_number($query) || 1
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: prometheus_math
+              type: math
+          - refId: threshold
+            queryType: threshold
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: prometheus_math
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: threshold
+              type: threshold
+        noDataState: OK
+        execErrState: OK
+        for: 5m
+        annotations:
+          description: Only {{ $value | humanizePercentage }} of the host's memory has been available for 5 minutes.
+          summary: Less than 10% memory available on {{ $labels.host }}
+        labels:
+          __converted_prometheus_rule__: "true"
+          service: project-s-host
+          severity: critical
+        isPaused: false
+        missing_series_evals_to_resolve: 1
+      - uid: 9652bfa5-1dbd-52e8-b902-2ab58f14c919
+        title: ProjectSServerMetricsMissing
+        condition: threshold
+        data:
+          - refId: query
+            queryType: prometheus
+            relativeTimeRange:
+              from: 660
+              to: 60
+            datasourceUid: grafanacloud-prom
+            model:
+              datasource:
+                type: prometheus
+                uid: grafanacloud-prom
+              expr: absent_over_time(project_s_ticks_total[5m])
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: query
+          - refId: prometheus_math
+            queryType: math
+            datasourceUid: __expr__
+            model:
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: is_number($query) || 1
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: prometheus_math
+              type: math
+          - refId: threshold
+            queryType: threshold
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: prometheus_math
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: threshold
+              type: threshold
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          description: "project_s_ticks_total has no samples in the last 5 minutes: the server or its metrics endpoint is down."
+          summary: No tick metrics from the dedicated server for 5 minutes
+        labels:
+          __converted_prometheus_rule__: "true"
+          service: project-s-server
+          severity: critical
+        isPaused: false
+        missing_series_evals_to_resolve: 1
+      - uid: c00bf6cd-55b0-5b44-8624-d87cb0d9d37c
+        title: ProjectSHostMetricsMissing
+        condition: threshold
+        data:
+          - refId: query
+            queryType: prometheus
+            relativeTimeRange:
+              from: 660
+              to: 60
+            datasourceUid: grafanacloud-prom
+            model:
+              datasource:
+                type: prometheus
+                uid: grafanacloud-prom
+              expr: absent_over_time(node_cpu_seconds_total[5m])
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: query
+          - refId: prometheus_math
+            queryType: math
+            datasourceUid: __expr__
+            model:
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: is_number($query) || 1
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: prometheus_math
+              type: math
+          - refId: threshold
+            queryType: threshold
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+              datasource:
+                IsPrunable: false
+                access: ""
+                apiVersion: ""
+                basicAuth: false
+                basicAuthUser: ""
+                created: "0001-01-01T00:00:00Z"
+                database: ""
+                id: -100
+                isDefault: false
+                jsonData: {}
+                name: __expr__
+                readOnly: false
+                secureJsonData: {}
+                type: __expr__
+                uid: __expr__
+                updated: "0001-01-01T00:00:00Z"
+                url: ""
+                user: ""
+                withCredentials: false
+              expression: prometheus_math
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: threshold
+              type: threshold
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          description: "node_cpu_seconds_total has no samples in the last 5 minutes: the host or its Alloy agent is down."
+          summary: No host metrics for 5 minutes
+        labels:
+          __converted_prometheus_rule__: "true"
+          service: project-s-host
+          severity: critical
+        isPaused: false
+        missing_series_evals_to_resolve: 1
+  - orgId: 1
+    name: project-s-server-logs
+    folder: Project S
+    interval: 1m
+    rules:
+      - uid: bg7bz2gzdqwhsf
+        title: ProjectSServerErrorLines
+        condition: C
+        data:
+          - refId: A
+            queryType: instant
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: grafanacloud-logs
+            model:
+              datasource:
+                type: loki
+                uid: grafanacloud-logs
+              editorMode: code
+              expr: sum by (host) (count_over_time({service="project-s-server", level="error"}[5m]))
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              queryType: instant
+              refId: A
+          - refId: C
+            queryType: expression
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          description: The dedicated server wrote {{ $values.A.Value }} error lines in the last 5 minutes.
+          summary: Error lines in the server log on {{ $labels.host }}
+        labels:
+          service: project-s-server
+          severity: warning
+        isPaused: false
+        notification_settings:
+          receiver: project-s-ops

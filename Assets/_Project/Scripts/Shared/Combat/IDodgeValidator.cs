@@ -5,7 +5,7 @@ namespace ProjectS.Shared.Combat
     /// <summary>
     /// The server's decision on each dodge an owner asks for in its movement, declared here so
     /// <see cref="CharacterMovement"/> can call it from the movement replicate and implemented by the server. It is
-    /// called only for ticks whose input the server received. A refused dodge changes nothing and is logged by the
+    /// called only for ticks whose input the server received and accepted. A refused dodge changes nothing and is logged by the
     /// implementation with the character's ID, the tick and the reason; the tick then runs without the dodge.
     /// </summary>
     public interface IDodgeValidator

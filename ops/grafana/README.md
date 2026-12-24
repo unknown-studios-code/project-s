@@ -2,12 +2,13 @@
 
 The dedicated server serves its own metrics on `http://127.0.0.1:9464/metrics` (`ServerMetricsEndpoint`). Grafana Alloy, on the same Linux host, scrapes them, adds the host's CPU, memory and network and the CPU and memory of the server and bot processes, tails the server log, and pushes everything to a Grafana Cloud Free stack. The dashboard and the alert rules live here as files, so any stack can import them.
 
-| File                               | What it is                                                                                       |
-| :--------------------------------- | :----------------------------------------------------------------------------------------------- |
-| `alloy/config.alloy`               | The Alloy pipeline: scrapes, exporters, log tail, remote write. Credentials come from env vars   |
-| `dashboards/server-overview.json`  | The "Project S - Server overview" dashboard, with the Prometheus and Loki data sources as inputs |
-| `alerts/server-metrics-rules.yaml` | Alert rules on metrics (Prometheus rule-file format, imported as Grafana-managed rules)          |
-| `alerts/server-log-rules.yaml`     | Alert rule on error lines in Loki (same format, LogQL)                                           |
+| File                                | What it is                                                                                       |
+| :---------------------------------- | :----------------------------------------------------------------------------------------------- |
+| `alloy/config.alloy`                | The Alloy pipeline: scrapes, exporters, log tail, remote write. Credentials come from env vars   |
+| `dashboards/server-overview.json`   | The "Project S - Server overview" dashboard, with the Prometheus and Loki data sources as inputs |
+| `alerts/server-metrics-rules.yaml`  | Alert rules on metrics (Prometheus rule-file format, imported as Grafana-managed rules)          |
+| `alerts/server-log-rules.yaml`      | Alert rule on error lines in Loki (same format, LogQL)                                           |
+| `alerts/grafana-managed-rules.yaml` | The rules as the load tests' stack runs them, exported from Grafana Cloud                        |
 
 No credential, token or webhook URL is ever written to this folder or anywhere in the repository. The contact point lives only in Grafana Cloud.
 
@@ -60,7 +61,7 @@ Put them in `.env` at the project root, the git-ignored file where this project 
 
 ### 4. Install Alloy
 
-Alloy is a local tool, approved in the pull request that added this folder. On the load tests' Linux host (`scripts/load-test/README.md`, Linux host: the WSL2 distribution, the Docker container or the machine itself), install it from Grafana's package repository, as <https://grafana.com/docs/alloy/latest/set-up/install/linux/> describes:
+Alloy is a local tool, installed on the host and never part of a build. On the load tests' Linux host (`scripts/load-test/README.md`, Linux host: the WSL2 distribution, the Docker container or the machine itself), install it from Grafana's package repository, as <https://grafana.com/docs/alloy/latest/set-up/install/linux/> describes:
 
 In the Docker container, open a root shell first with `docker exec --user root -it project-s-load-test bash`, run `apt-get install -y wget gpg`, and drop `sudo` from the commands. Recreating the container drops Alloy with it.
 
@@ -76,13 +77,13 @@ On a developer machine, leave the package's `alloy` service stopped (`sudo syste
 ## Running
 
 1. Build the `LinuxServer` profile into `Build/LinuxServer/`, then `npm run load-test:server`.
-2. `npm run ops:alloy` in a second terminal. It runs Alloy in the foreground (Ctrl+C stops it), tails `Logs/load-test/server.log` (`-ServerLog` changes it) and serves Alloy's own UI on <http://127.0.0.1:12345> on the host (reachable from Windows through WSL's localhost forwarding; in the container, read it with `docker exec project-s-load-test curl -s http://127.0.0.1:12345/-/ready`), where every component should be healthy.
+2. `npm run ops:alloy` in a second terminal. It runs Alloy in the foreground (Ctrl+C stops it), tails `Logs/load-test/server.log` (`-- --server-log <path>` changes it) and serves Alloy's own UI on <http://127.0.0.1:12345> on the host (reachable from Windows through WSL's localhost forwarding; in the container, read it with `docker exec project-s-load-test curl -s http://127.0.0.1:12345/-/ready`), where every component should be healthy.
 3. Check the endpoint by hand on the host: `wsl -d Ubuntu --exec curl -s http://127.0.0.1:9464/metrics`, `docker exec project-s-load-test curl -s http://127.0.0.1:9464/metrics`, or `curl -s http://127.0.0.1:9464/metrics` on Linux.
 4. Start the clients (two for the first check, `npm run load-test:bots` for the load steps).
 
 ## Dashboard
 
-In the stack's Grafana, **Dashboards > New > Import**, upload `dashboards/server-overview.json`, and pick the stack's Prometheus data source (`grafanacloud-<stack>-prom`) and Loki data source (`grafanacloud-<stack>-logs`) for the two inputs. The `host` variable filters every panel.
+In the stack's Grafana, **Dashboards > New > Import**, upload `dashboards/server-overview.json`, and pick the stack's Prometheus data source (`grafanacloud-<stack>-prom`) and Loki data source (`grafanacloud-<stack>-logs`) for the two inputs. The `host` variable filters every panel. Each query's **Min step** is its scrape interval in `alloy/config.alloy` (5 s for the server's own metrics, 15 s for the host and the processes): without it Grafana assumes 60 s and averages every rate over 4 minutes, which hides short spikes and shows a server that just started as slow.
 
 ## Contact point
 
@@ -97,11 +98,11 @@ The rules are kept in the Prometheus rule-file format, because a Grafana Cloud s
    - Name `ProjectSServerErrorLines`; data source `grafanacloud-<stack>-logs`, query in **Code** mode as the file's `expr` without `> 0`; alert condition **Is above** `0`.
    - Folder `Project S`, labels `service=project-s-server` and `severity=warning`, a new evaluation group `project-s-server-logs` every `1m`, pending period **None**.
    - Under **Configure no data and error handling**, set **Alert state if no data** to **Normal**. A healthy server writes no error lines, so the query returns nothing, and Grafana's default No Data state would notify on every evaluation.
-   - Contact point `project-s-ops`, and the file's summary and description.
+   - Contact point `project-s-ops`, and the file's summary and description, with `{{ $values.A.Value }}` in place of `{{ $value }}`: in a rule made by hand, `$value` prints every query's result with its labels instead of the count.
 
    Loading it with `cortextool rules load --backend=loki` against the stack's Grafana also works, as <https://grafana.com/docs/grafana-cloud/alerting-and-irm/alerting/alerting-rules/alerting-migration/> describes.
 
-3. In **Alert rules**, filter by `namespace:"Project S"`: the 7 rules read **Normal** while the server and Alloy run.
+3. In **Alert rules**, the 7 rules read **Normal** while the server and Alloy run. The importer puts its 6 in a subfolder named after the file (`Project S/server-metrics-rules.yaml`), beside the one made by hand in `Project S`.
 
 | Rule                           | Fires when                                                                                                  |
 | :----------------------------- | :---------------------------------------------------------------------------------------------------------- |
@@ -113,9 +114,11 @@ The rules are kept in the Prometheus rule-file format, because a Grafana Cloud s
 | `ProjectSHostMetricsMissing`   | No data: `node_cpu_seconds_total` has no sample for 5 minutes (host or Alloy down)                          |
 | `ProjectSServerErrorLines`     | Any error line in 5 minutes                                                                                 |
 
-The two no-data rules use `absent_over_time`, so they fire on their own result rather than on Grafana's no-data state; the imported rules stay normal when a query returns nothing, and the log rule does once its no-data state is set to Normal as above. They watch one host: with several hosts, add a rule per `host`. PJST-47's 60-minute run at 100 players set the two thresholds: the server grew at most 2.2 KB/s once running, and wrote no error line. PJST-61 adds the rule on `project_s_telemetry_events_dropped_total`.
+The two no-data rules use `absent_over_time`, so they fire on their own result rather than on Grafana's no-data state; the imported rules stay normal when a query returns nothing, and the log rule does once its no-data state is set to Normal as above. They watch one host: with several hosts, add a rule per `host`. They also fire, and notify every 4 hours, for as long as the server or Alloy is off, so on a developer machine silence them between runs: **Alerting > Silences > Create silence**, matcher `alertname =~ ProjectS.*MetricsMissing`, and expire the silence before a load test. PJST-47's 60-minute run at 100 players set the two thresholds: the server grew at most 2.2 KB/s once running, and wrote no error line. PJST-61 adds the rule on `project_s_telemetry_events_dropped_total`.
 
-After importing and tuning, export the `Project S` folder's rules (**Export**, YAML) into this folder as `alerts/grafana-managed-rules.yaml`, and the dashboard (**Share > Export > Export for sharing externally**) over `dashboards/server-overview.json`, so the repository holds what the stack runs. Check the exported files name the contact point only and carry no token or URL before committing them.
+The error rule counts lines Alloy labels `level="error"`. A player's log has no severity, so the label comes from the line's words (`alloy/config.alloy`), and the server starts its own errors with `Error: ` (`ServerErrorLogger`) to be counted.
+
+After changing a rule in the stack, export all of them (**Alert rules > More > Export all Grafana rules**, YAML) over `alerts/grafana-managed-rules.yaml`, keeping its header, and the dashboard (**Share > Export > Export for sharing externally**) over `dashboards/server-overview.json`, so the repository holds what the stack runs. Check the exported files name the contact point only and carry no token or URL before committing them.
 
 ## Checking it works
 

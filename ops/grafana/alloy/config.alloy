@@ -86,13 +86,14 @@ loki.source.file "server_log" {
   tail_from_end = true
 }
 
-// Unity writes no severity on a log line, so a line that mentions an error, an exception or a fatal failure is
-// labelled level="error" and every other line level="info". The file path label is dropped to keep labels static.
+// Unity writes no severity on a log line, so a line is labelled level="error" by its words and every other line
+// level="info". The server starts its own errors with "Error: " (ServerErrorLogger); the other words catch exceptions
+// and the errors Unity and FishNet write. The file path label is dropped to keep labels static.
 loki.process "server_log" {
   forward_to = [loki.write.grafana_cloud.receiver]
 
   stage.regex {
-    expression = "(?i)(?P<error>error|exception|fatal)"
+    expression = "(?i)(?P<error>error|exception|fatal|could not|cannot|failed)"
   }
 
   stage.template {
