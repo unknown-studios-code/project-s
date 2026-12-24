@@ -52,6 +52,6 @@ Play the unit's scenario twice, then every other scenario once: a mechanic break
 - Every snap in the report has its reason in `events.csv`: a respawn, or a refused action. A snap without one is a bug.
 - At least 9 in 10 swings that touched the opponent on screen did damage.
 
-Leave the machine idle while it plays: a compile beside it makes the client stall. A number at the edge of a window needs several sessions on each side before it counts as worse, because a whole session keeps the offset it starts with. The latest dodge that still avoids a swing came out anywhere from 250 to 310 ms in eight sessions.
+Leave the machine idle while it plays: a compile beside it makes the client stall, and the server never shortens the queue of inputs that a stall leaves behind. Before a number counts as worse, play the code from before the change in the same hour, a few sessions of each. The same code gave a latest dodge of 245 to 310 ms from one session to the next, and an opponent's dodge that ran smoothly in the afternoon jumped three to five times a run in the evening.
 
 A number that misses is a finding like a failing test: read `frames.csv` and `events.csv` around the failing try before blaming the scenario or the code.

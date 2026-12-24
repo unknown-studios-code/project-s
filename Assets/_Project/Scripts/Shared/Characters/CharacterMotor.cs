@@ -15,7 +15,7 @@ namespace ProjectS.Shared.Characters
     /// the controller's own collision: physics queries see them where the last physics step left them, which during a
     /// replay is ticks away, and the client and the server would then disagree on every jump at an opponent.
     /// </remarks>
-    internal sealed class CharacterMotor
+    public sealed class CharacterMotor
     {
         // The controller rests its skin (0.08 m) above what it stands on; the probe reaches just past that.
         private const float GroundProbeMeters = 0.1f;
@@ -34,15 +34,18 @@ namespace ProjectS.Shared.Characters
         private DodgeDash _dash;
         private uint _ticksInAir;
 
-        public CharacterMotor(CharacterController controller)
+        internal CharacterMotor(CharacterController controller)
         {
             _controller = controller;
             _body = controller.transform;
             _stepOffsetMeters = controller.stepOffset;
         }
 
-        /// <summary>Gets or sets the rules the body moves by.</summary>
-        public MovementRules Rules { get; set; }
+        /// <summary>Gets the rules the body moves by.</summary>
+        public MovementRules Rules { get; internal set; }
+
+        /// <summary>Gets where the body stands and which way it faces.</summary>
+        public Pose Pose => new(_body.position, _body.rotation);
 
         /// <summary>Gets how the body moves as its last tick left it.</summary>
         public MovementPhase Phase
@@ -62,6 +65,7 @@ namespace ProjectS.Shared.Characters
         public ushort Yaw => MoveInputQuantization.QuantizeYaw(_body.eulerAngles.y);
 
         /// <summary>Starts the dash of a dodge, which moves the body instead of running until it ends.</summary>
+        /// <param name="request">The request that asked for the dodge; its input and aim choose the direction.</param>
         public void StartDash(MoveRequest request)
         {
             _dash = DodgeDash.Start(Rules.Dash, request);
@@ -71,6 +75,8 @@ namespace ProjectS.Shared.Characters
         /// Runs one tick. A jump the request asks for starts only from the ground, so a tick replayed after a correction
         /// that left the body in the air does not jump again.
         /// </summary>
+        /// <param name="request">What the owner asked for on this tick. Its dodge is ignored: <see cref="StartDash"/> starts one.</param>
+        /// <param name="tickDeltaSeconds">Length of one network tick, in seconds. Positive.</param>
         /// <returns>How far the tick moved the body, in world space, in meters.</returns>
         public Vector3 Move(MoveRequest request, float tickDeltaSeconds)
         {
@@ -93,6 +99,7 @@ namespace ProjectS.Shared.Characters
         }
 
         /// <summary>Puts the body back where it was before a refused tick, keeping what it was doing.</summary>
+        /// <param name="pose">The position and rotation to take.</param>
         public void SetPose(Pose pose)
         {
             // An enabled CharacterController keeps its own copy of the position and would move back to it.
@@ -102,24 +109,24 @@ namespace ProjectS.Shared.Characters
         }
 
         /// <summary>Ends the dash, as a death does. A jump goes on, so a body in the air still falls.</summary>
-        public void EndDash()
+        internal void EndDash()
         {
             _dash = default;
         }
 
         /// <summary>Ends any dash or jump, as a respawn does.</summary>
-        public void Stop()
+        internal void Stop()
         {
             _dash = default;
             _ticksInAir = 0;
         }
 
-        public MovementReconcileState GetState()
+        internal MovementReconcileState GetState()
         {
             return new MovementReconcileState(_body.position, Yaw, _dash, _ticksInAir);
         }
 
-        public void Restore(MovementReconcileState state)
+        internal void Restore(MovementReconcileState state)
         {
             SetPose(new Pose(state.Position, ToRotation(state.Yaw)));
             _dash = state.Dash;

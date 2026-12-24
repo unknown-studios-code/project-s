@@ -19,8 +19,8 @@ namespace ProjectS.Server.Core
 {
     /// <summary>
     /// The dedicated server's composition root: loads the server config, configures the transport and the latency
-    /// simulator, starts the metrics, starts the server, loads the arena and creates the server's handlers: movement
-    /// at start, combat (attacks and dodges) once the arena it resolves hits in has loaded.
+    /// simulator, starts the metrics, starts the server, loads the arena and, once it has loaded, creates the fight in
+    /// it, the movement and the spawner of the players' characters.
     /// </summary>
     public sealed class ServerBootstrap : MonoBehaviour
     {
@@ -48,7 +48,6 @@ namespace ProjectS.Server.Core
         private ServerMetrics _metrics;
         private bool _hasStarted;
         private CharacterRules _characterRules;
-        private MovementValidator _movementValidator;
         private ServerTick _tick;
         private CharacterSpawner _characterSpawner;
 
@@ -76,11 +75,6 @@ namespace ProjectS.Server.Core
             _metrics = new ServerMetrics(_config.Metrics, _networkManager, _trafficCounter);
             _tick = new ServerTick(_networkManager.TimeManager, _metrics);
             _characterRules = _config.ToCharacterRules(_networkManager.TimeManager.TickRate);
-            _movementValidator = new MovementValidator(
-                _characterRules.Movement,
-                (float)_networkManager.TimeManager.TickDelta,
-                _metrics.RejectionLogger
-            );
             _networkManager.ServerManager.StartConnection();
         }
 
@@ -155,13 +149,18 @@ namespace ProjectS.Server.Core
 
             _networkManager.CacheObjects(_characterPrefab, _config.Network.MaximumClients, asServer: true);
             ArenaCombat combat = CreateCombat(arena);
+            var movement = new MovementResolver(
+                combat,
+                (float)_networkManager.TimeManager.TickDelta,
+                _metrics.RejectionLogger
+            );
             _characterSpawner = new CharacterSpawner(
                 _networkManager,
                 _characterPrefab,
                 new SpawnPointRotation(spawnPoints.GetPoses()),
                 arena,
                 _characterRules,
-                new CharacterServerBinding(_movementValidator, combat, combat, _config.Combat.MaximumHealth),
+                new CharacterServerBinding(movement, combat, _config.Combat.MaximumHealth),
                 combat
             );
         }
