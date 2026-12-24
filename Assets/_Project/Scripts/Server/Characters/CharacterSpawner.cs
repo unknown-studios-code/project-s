@@ -15,7 +15,7 @@ namespace ProjectS.Server.Characters
     /// Gives each player a character from FishNet's pool once the player has loaded its start scenes and the arena
     /// exists, players already connected when it is created included, and returns the character to the pool when the
     /// player disconnects.
-    /// A spawned character is in the arena's registries, for its movement, its attacks and its respawn, until then.
+    /// A spawned character is in the arena's fight until then.
     /// </summary>
     internal sealed class CharacterSpawner : IDisposable
     {
@@ -25,13 +25,13 @@ namespace ProjectS.Server.Characters
         private readonly Scene _arenaScene;
         private readonly CharacterRules _rules;
         private readonly CharacterServerBinding _binding;
-        private readonly AttackHandler _attackHandler;
-        private readonly ArenaCharacters _arenaCharacters;
+        private readonly ArenaCombat _combat;
         private readonly CharacterIdAllocator _characterIds = new();
         private readonly Dictionary<int, PlayerCharacter> _charactersByConnection = new();
 
         /// <param name="rules">How every character moves and fights.</param>
         /// <param name="binding">What decides every character's requests, and the health they have.</param>
+        /// <param name="combat">The fight each character joins when it spawns.</param>
         public CharacterSpawner(
             NetworkManager networkManager,
             NetworkObject characterPrefab,
@@ -39,8 +39,7 @@ namespace ProjectS.Server.Characters
             Scene arenaScene,
             CharacterRules rules,
             CharacterServerBinding binding,
-            AttackHandler attackHandler,
-            ArenaCharacters arenaCharacters
+            ArenaCombat combat
         )
         {
             _networkManager = networkManager;
@@ -49,8 +48,7 @@ namespace ProjectS.Server.Characters
             _arenaScene = arenaScene;
             _rules = rules;
             _binding = binding;
-            _attackHandler = attackHandler;
-            _arenaCharacters = arenaCharacters;
+            _combat = combat;
 
             _networkManager.SceneManager.OnClientLoadedStartScenes += OnSceneManagerClientLoadedStartScenes;
             _networkManager.ServerManager.OnRemoteConnectionState += OnServerManagerRemoteConnectionState;
@@ -96,8 +94,7 @@ namespace ProjectS.Server.Characters
 
             PlayerCharacter character = instance.GetComponent<PlayerCharacter>();
             character.Bind(_characterIds.Allocate(), _rules, _binding);
-            _attackHandler.Add(character.Id, character.Health);
-            _arenaCharacters.Add(character);
+            _combat.Join(new CharacterCombatant(character, _spawnPoints));
             _networkManager.ServerManager.Spawn(instance, connection, _arenaScene);
             _charactersByConnection.Add(connection.ClientId, character);
         }
@@ -112,9 +109,8 @@ namespace ProjectS.Server.Characters
                 && _charactersByConnection.Remove(connection.ClientId, out PlayerCharacter character)
             )
             {
-                // The ID is cleared when the character stops on the server, so the registries forget it first.
-                _attackHandler.Remove(character.Id);
-                _arenaCharacters.Remove(character.Id);
+                // The ID is cleared when the character stops on the server, so it leaves the fight first.
+                _combat.Leave(character.Id);
                 _networkManager.ServerManager.Despawn(character.NetworkObject, DespawnType.Pool);
             }
         }

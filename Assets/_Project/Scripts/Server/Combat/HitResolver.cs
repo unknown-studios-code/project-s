@@ -1,8 +1,7 @@
 using System;
+using System.Collections.Generic;
 using FishNet.Managing.Timing;
-using ProjectS.Server.Characters;
 using ProjectS.Shared.Characters;
-using ProjectS.Shared.Combat;
 using ProjectS.Simulation.Combat;
 using Unity.Profiling;
 
@@ -11,11 +10,11 @@ namespace ProjectS.Server.Combat
     /// <summary>
     /// Resolves each accepted attack once, on the tick its hitbox opens: the <see cref="IHitValidator"/> finds who the
     /// hitbox touched on the attacker's view, each of them loses the attack's damage once, closest first and up to the
-    /// attack's maximum targets, and those it kills are scheduled to respawn. A target whose dodge covers the hit tick
+    /// attack's maximum targets, and those it kills are queued to come back. A target whose dodge covers the hit tick
     /// absorbs the hit: it loses nothing and takes no target slot. No message is sent per hit; observers see the health
-    /// change. Every buffer is allocated once, for the most characters the server holds.
+    /// change. Every buffer is allocated once, for the most combatants the arena holds.
     /// </summary>
-    internal sealed class HitResolver : IDisposable
+    internal sealed class HitResolver
     {
         // The rollback shows the world this many ticks before the rewind tick: the RollbackManager's Interpolation in
         // Main.unity, which RollbackSettingsTests keeps equal to this.
@@ -23,9 +22,9 @@ namespace ProjectS.Server.Combat
 
         private static readonly ProfilerMarker _resolveMarker = new("HitResolver.ResolveDueHits");
 
-        private readonly CombatTimelineRegistry _combatants;
+        private readonly Dictionary<CharacterId, CombatantState> _combatants;
         private readonly IHitValidator _validator;
-        private readonly CharacterRespawner _respawner;
+        private readonly RespawnQueue _respawnQueue;
         private readonly CombatActionRules _rules;
         private readonly int _damage;
         private readonly int _maximumTargets;
@@ -36,30 +35,28 @@ namespace ProjectS.Server.Combat
         private int _pendingCount;
         private int _struckCount;
         private int _killedCount;
-        private TimeManager _timeManager;
 
-        /// <param name="attack">The attack whose damage and maximum targets every hit applies.</param>
-        /// <param name="rules">The rules that say whether a target's last dodge still protects it.</param>
-        /// <param name="capacity">Most characters in the arena at once (Network.MaximumClients).</param>
+        /// <param name="combatants">Everyone in the arena, which <see cref="ArenaCombat"/> keeps.</param>
+        /// <param name="validator">Finds who a hitbox touched.</param>
+        /// <param name="respawnQueue">Where those a hit kills wait to come back.</param>
+        /// <param name="settings">The attack every hit applies, the rules of the dodge and the arena's capacity.</param>
         public HitResolver(
-            CombatTimelineRegistry combatants,
+            Dictionary<CharacterId, CombatantState> combatants,
             IHitValidator validator,
-            CharacterRespawner respawner,
-            AttackDefinition attack,
-            CombatActionRules rules,
-            int capacity
+            RespawnQueue respawnQueue,
+            ArenaCombatSettings settings
         )
         {
             _combatants = combatants;
             _validator = validator;
-            _respawner = respawner;
-            _rules = rules;
-            _damage = attack.Damage;
-            _maximumTargets = attack.MaximumTargets;
-            _pendingHits = new PendingHit[capacity];
-            _targets = new CharacterId[capacity];
-            _struckTargets = new CharacterId[attack.MaximumTargets];
-            _killedThisTick = new CharacterId[capacity];
+            _respawnQueue = respawnQueue;
+            _rules = settings.Rules;
+            _damage = settings.Attack.Damage;
+            _maximumTargets = settings.Attack.MaximumTargets;
+            _pendingHits = new PendingHit[settings.Capacity];
+            _targets = new CharacterId[settings.Capacity];
+            _struckTargets = new CharacterId[_maximumTargets];
+            _killedThisTick = new CharacterId[settings.Capacity];
         }
 
         /// <summary>
@@ -68,28 +65,11 @@ namespace ProjectS.Server.Combat
         /// </summary>
         public event Action<HitResolution> HitResolved;
 
-        public int PendingHitCount => _pendingCount;
-
-        /// <summary>
-        /// Starts resolving hits on every server tick, after the tick's movement replicates: a dodge accepted on the
-        /// hit tick is on the target's timeline by then, so its invulnerability covers that tick as the rules count it.
-        /// </summary>
-        public void Initialize(TimeManager timeManager)
-        {
-            _timeManager = timeManager;
-            _timeManager.OnPostTick += OnTimeManagerPostTick;
-        }
-
-        public void Dispose()
-        {
-            _timeManager.OnPostTick -= OnTimeManagerPostTick;
-        }
-
         /// <summary>Queues the hit of an accepted attack until its hit tick.</summary>
-        /// <exception cref="InvalidOperationException">More hits wait than the characters in the arena.</exception>
+        /// <exception cref="InvalidOperationException">More hits wait than the combatants in the arena.</exception>
         public void Schedule(PendingHit hit)
         {
-            // An attack starts only from Idle, after the last hit resolved, so each character has one hit at most:
+            // An attack starts only from Idle, after the last hit resolved, so each combatant has one hit at most:
             // only attackers that left before their hit tick can fill the queue.
             if (_pendingCount == _pendingHits.Length)
             {
@@ -98,7 +78,7 @@ namespace ProjectS.Server.Combat
 
             if (_pendingCount == _pendingHits.Length)
             {
-                throw new InvalidOperationException("More hits are pending than characters are in the arena.");
+                throw new InvalidOperationException("More hits are pending than combatants are in the arena.");
             }
 
             _pendingHits[_pendingCount] = hit;
@@ -106,7 +86,7 @@ namespace ProjectS.Server.Combat
         }
 
         /// <summary>Drops the hit an attacker has pending, as a dodge that cancels its Windup does; none is fine.</summary>
-        public void CancelPendingHit(CharacterId attacker)
+        public void Cancel(CharacterId attacker)
         {
             int kept = 0;
             for (int i = 0; i < _pendingCount; i++)
@@ -146,20 +126,15 @@ namespace ProjectS.Server.Combat
             }
         }
 
-        // FishNet raises OnPostTick before it advances Tick, so this is still the tick the replicates just ran.
-        private void OnTimeManagerPostTick()
-        {
-            ResolveDueHits(_timeManager.Tick);
-        }
-
         private void Resolve(PendingHit hit, uint tick)
         {
-            if (!CanLandHit(hit.Attacker))
+            if (!_combatants.TryGetValue(hit.Attacker, out CombatantState attacker) || !CanLandHit(attacker.Combatant))
             {
                 return;
             }
 
-            int found = _validator.FindTargets(hit, _targets);
+            // The attacker swings from where the server has it now; only the others matter at the rewound tick.
+            int found = _validator.FindTargets(hit, attacker.Combatant.Position, _targets);
             _struckCount = 0;
 
             for (int i = 0; i < found && _struckCount < _maximumTargets; i++)
@@ -168,12 +143,11 @@ namespace ProjectS.Server.Combat
             }
         }
 
-        // An attacker that left the arena, or died before this tick, lands nothing. One killed earlier in this same
-        // tick swung while alive, so two characters that hit each other on one tick can both die.
-        private bool CanLandHit(CharacterId attacker)
+        // An attacker that died before this tick lands nothing. One killed earlier in this same tick swung while alive, so
+        // two characters that hit each other on one tick can both die.
+        private bool CanLandHit(ICombatant attacker)
         {
-            return _combatants.TryGetDamageable(attacker, out IDamageable damageable)
-                && (!damageable.IsDead || Array.IndexOf(_killedThisTick, attacker, 0, _killedCount) >= 0);
+            return !attacker.IsDead || Array.IndexOf(_killedThisTick, attacker.Id, 0, _killedCount) >= 0;
         }
 
         private void Strike(PendingHit hit, CharacterId target, uint tick)
@@ -183,44 +157,44 @@ namespace ProjectS.Server.Combat
             if (
                 target.Equals(hit.Attacker)
                 || Array.IndexOf(_struckTargets, target, 0, _struckCount) >= 0
-                || !_combatants.TryGetDamageable(target, out IDamageable damageable)
-                || damageable.IsDead
-                || IsRewoundBeforeRespawn(hit, target)
+                || !_combatants.TryGetValue(target, out CombatantState struck)
+                || struck.Combatant.IsDead
+                || IsRewoundBeforeRespawn(hit, struck)
             )
             {
                 return;
             }
 
             // Absorbed by a dodge: the target's invulnerability covers the tick the hit resolves on.
-            if (_rules.IsInvulnerable(_combatants.GetTimeline(target), hit.HitTick))
+            if (_rules.IsInvulnerable(struck.Timeline, hit.HitTick))
             {
                 RaiseHitResolved(new HitResolution(hit.Attacker, target, HitOutcome.AbsorbedByDodge));
                 return;
             }
 
-            damageable.ApplyDamage(_damage);
+            struck.Combatant.ApplyDamage(_damage);
             _struckTargets[_struckCount] = target;
             _struckCount++;
             RaiseHitResolved(new HitResolution(hit.Attacker, target, HitOutcome.Landed));
 
-            if (damageable.IsDead)
+            if (struck.Combatant.IsDead)
             {
                 _killedThisTick[_killedCount] = target;
                 _killedCount++;
-                _combatants.SetRespawnTick(target, _respawner.Schedule(target, tick));
+                _respawnQueue.Add(struck, tick);
             }
         }
 
-        private bool IsRewoundBeforeRespawn(PendingHit hit, CharacterId target)
+        private static bool IsRewoundBeforeRespawn(PendingHit hit, CombatantState target)
         {
-            if (!_combatants.TryGetRespawnTick(target, out uint respawnTick))
+            if (!target.RespawnTick.HasValue)
             {
                 return false;
             }
 
             // FishNet rewinds past the tick by the view's fraction of one, so a view between ticks also shows part of
             // the tick before: on the first tick that shows the respawn, that part is the body.
-            uint firstTickBack = respawnTick + RollbackInterpolationTicks;
+            uint firstTickBack = target.RespawnTick.Value + RollbackInterpolationTicks;
             PreciseTick rewind = hit.RewindTick;
             return rewind.Tick < firstTickBack || (rewind.Tick == firstTickBack && rewind.PercentAsDouble > 0d);
         }
@@ -235,7 +209,7 @@ namespace ProjectS.Server.Combat
             int kept = 0;
             for (int i = 0; i < _pendingCount; i++)
             {
-                if (_combatants.TryGetDamageable(_pendingHits[i].Attacker, out _))
+                if (_combatants.ContainsKey(_pendingHits[i].Attacker))
                 {
                     _pendingHits[kept] = _pendingHits[i];
                     kept++;

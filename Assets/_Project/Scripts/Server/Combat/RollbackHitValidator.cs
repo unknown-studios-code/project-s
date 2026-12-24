@@ -2,7 +2,6 @@ using System;
 using FishNet.Component.ColliderRollback;
 using FishNet.Managing;
 using FishNet.Managing.Timing;
-using ProjectS.Server.Characters;
 using ProjectS.Shared.Characters;
 using ProjectS.Simulation.Combat;
 using Unity.Profiling;
@@ -38,7 +37,6 @@ namespace ProjectS.Server.Combat
         private readonly Scene _arena;
         private readonly PhysicsScene _physics;
         private readonly LineOfSight _lineOfSight;
-        private readonly ArenaCharacters _characters;
         private readonly AttackDefinition _attack;
         private readonly Collider[] _overlaps;
         private readonly float[] _distancesSquared;
@@ -48,37 +46,22 @@ namespace ProjectS.Server.Combat
         /// <param name="arena">The scene whose colliders roll back; the arena only.</param>
         /// <param name="attack">The attack whose hitbox reach, radius and height the overlap uses.</param>
         /// <param name="capacity">Most characters in the arena at once (Network.MaximumClients).</param>
-        public RollbackHitValidator(
-            NetworkManager networkManager,
-            Scene arena,
-            ArenaCharacters characters,
-            AttackDefinition attack,
-            int capacity
-        )
+        public RollbackHitValidator(NetworkManager networkManager, Scene arena, AttackDefinition attack, int capacity)
         {
             _rollbackManager = networkManager.RollbackManager;
             _timeManager = networkManager.TimeManager;
             _arena = arena;
             _physics = arena.GetPhysicsScene();
-            _characters = characters;
             _attack = attack;
             _overlaps = new Collider[(capacity * CollidersPerCharacter) + ArenaColliderAllowance];
             _lineOfSight = new LineOfSight(_physics, capacity + ArenaColliderAllowance);
             _distancesSquared = new float[capacity];
         }
 
-        public int FindTargets(PendingHit hit, CharacterId[] targets)
+        public int FindTargets(PendingHit hit, Vector3 origin, CharacterId[] targets)
         {
             using (_findTargetsMarker.Auto())
             {
-                if (!_characters.TryGet(hit.Attacker, out PlayerCharacter attacker))
-                {
-                    return 0;
-                }
-
-                // The attacker swings from where the server has it now, read before the rollback moves it too; only
-                // the others matter at the rewound tick.
-                Vector3 origin = attacker.transform.position;
                 var aim = Quaternion.Euler(0f, MoveInputQuantization.ToYawDegrees(hit.AimYaw), 0f);
                 Vector3 center = origin + (aim * Vector3.forward * _attack.ReachMeters);
                 float radius = _attack.RadiusMeters;

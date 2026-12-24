@@ -10,6 +10,8 @@ namespace ProjectS.Tests.EditMode.Core
         private const uint WindowTicks = 30;
         private const uint FirstTick = 100;
 
+        private static readonly RequestRate _rate = new(MaximumRequests, WindowTicks);
+
         private static readonly CharacterId _character = new(7);
         private static readonly CharacterId _otherCharacter = new(8);
 
@@ -17,7 +19,7 @@ namespace ProjectS.Tests.EditMode.Core
         public void TryAcquire_RequestAtTheLimit_Passes()
         {
             // GIVEN
-            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 2);
+            var limiter = new RequestRateLimiter(_rate, capacity: 2);
             AcquireTimes(limiter, MaximumRequests - 1);
 
             // WHEN
@@ -31,7 +33,7 @@ namespace ProjectS.Tests.EditMode.Core
         public void TryAcquire_NextRequestInTheWindow_IsRefused()
         {
             // GIVEN
-            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 2);
+            var limiter = new RequestRateLimiter(_rate, capacity: 2);
             AcquireTimes(limiter, MaximumRequests);
 
             // WHEN
@@ -49,7 +51,7 @@ namespace ProjectS.Tests.EditMode.Core
         public void TryAcquire_WindowSlidPastTheOldestRequest_Passes()
         {
             // GIVEN
-            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 2);
+            var limiter = new RequestRateLimiter(_rate, capacity: 2);
             AcquireTimes(limiter, MaximumRequests);
 
             // WHEN
@@ -67,7 +69,7 @@ namespace ProjectS.Tests.EditMode.Core
         public void TryAcquire_OtherCharacter_HasItsOwnLimit()
         {
             // GIVEN
-            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 2);
+            var limiter = new RequestRateLimiter(_rate, capacity: 2);
             AcquireTimes(limiter, MaximumRequests);
 
             // WHEN
@@ -81,7 +83,7 @@ namespace ProjectS.Tests.EditMode.Core
         public void Remove_CharacterThatLeft_FreesItsStorageForTheNext()
         {
             // GIVEN
-            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 1);
+            var limiter = new RequestRateLimiter(_rate, capacity: 1);
             limiter.TryAcquire(_character, FirstTick);
 
             // WHEN
@@ -101,7 +103,7 @@ namespace ProjectS.Tests.EditMode.Core
         public void TryReportRefusal_TicksSinceTheLastReport_AllowsOnePerWindow(uint ticksSince, bool expected)
         {
             // GIVEN
-            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 2);
+            var limiter = new RequestRateLimiter(_rate, capacity: 2);
             limiter.TryReportRefusal(_character, FirstTick);
 
             // WHEN
@@ -115,7 +117,7 @@ namespace ProjectS.Tests.EditMode.Core
         public void TryReportRefusal_FirstOfEachCharacter_IsReported()
         {
             // GIVEN
-            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 2);
+            var limiter = new RequestRateLimiter(_rate, capacity: 2);
             limiter.TryReportRefusal(_character, FirstTick);
 
             // WHEN
@@ -129,7 +131,7 @@ namespace ProjectS.Tests.EditMode.Core
         public void TryReportRefusal_StorageOfACharacterThatLeft_ReportsTheNextOne()
         {
             // GIVEN
-            var limiter = new RequestRateLimiter(MaximumRequests, WindowTicks, capacity: 1);
+            var limiter = new RequestRateLimiter(_rate, capacity: 1);
             limiter.TryReportRefusal(_character, FirstTick);
             limiter.Remove(_character);
 

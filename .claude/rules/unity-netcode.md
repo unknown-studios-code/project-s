@@ -48,22 +48,22 @@ private void ApplyDamage(int targetId, int damage)
 [ServerRpc]
 private void RequestAttack(AttackRequest request, NetworkConnection sender = null)
 {
-    _attackHandler.Handle(sender, request);
+    var receipt = new AttackReceipt(_characterId, sender == Owner, TimeManager.Tick);
+    AttackRejectionReason rejection = _attackHandler.Handle(receipt, request);
+    // ...
 }
 
 // ProjectS.Server: the decision, through the IAttackHandler declared in Shared
-public void Handle(NetworkConnection sender, AttackRequest request)
+public AttackRejectionReason Handle(AttackReceipt receipt, AttackRequest request)
 {
-    AttackCheck check = _combatRules.CheckAttack(_world.EntityOf(sender), request, _timeManager.Tick);
-
-    if (!check.IsAllowed)
+    // An accepted attack queues its hit, which the IHitValidator resolves at the hit tick (collider rollback, FishNet Pro)
+    AttackRejectionReason rejection = TryStartAttack(receipt, request);
+    if (rejection != AttackRejectionReason.None)
     {
-        _log.Rejected(_world.CharacterIdOf(sender), request, check.Reason);
-        return;
+        LogAttackRejection(receipt, rejection);
     }
 
-    // Resolved at the hit tick by the IHitValidator (collider rollback with FishNet Pro)
-    _hitResolver.Schedule(request, check.HitTick);
+    return rejection;
 }
 ```
 

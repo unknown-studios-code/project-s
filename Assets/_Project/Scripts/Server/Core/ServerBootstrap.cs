@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using FishNet.Managing;
 using FishNet.Managing.Scened;
-using FishNet.Managing.Timing;
 using FishNet.Managing.Transporting;
 using FishNet.Object;
 using FishNet.Transporting;
@@ -13,8 +12,6 @@ using ProjectS.Server.Combat;
 using ProjectS.Server.Configuration;
 using ProjectS.Server.Metrics;
 using ProjectS.Shared.Characters;
-using ProjectS.Simulation.Combat;
-using ProjectS.Simulation.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -52,8 +49,7 @@ namespace ProjectS.Server.Core
         private bool _hasStarted;
         private CharacterRules _characterRules;
         private MovementValidator _movementValidator;
-        private HitResolver _hitResolver;
-        private CharacterRespawner _characterRespawner;
+        private ServerTick _tick;
         private CharacterSpawner _characterSpawner;
 
         private void OnEnable()
@@ -78,6 +74,7 @@ namespace ProjectS.Server.Core
 
             ConfigureTransport(_config.Network);
             _metrics = new ServerMetrics(_config.Metrics, _networkManager, _trafficCounter);
+            _tick = new ServerTick(_networkManager.TimeManager, _metrics);
             _characterRules = _config.ToCharacterRules(_networkManager.TimeManager.TickRate);
             _movementValidator = new MovementValidator(
                 _characterRules.Movement,
@@ -93,10 +90,8 @@ namespace ProjectS.Server.Core
             _networkManager.SceneManager.OnLoadEnd -= OnSceneLoadEnd;
             _characterSpawner?.Dispose();
             _characterSpawner = null;
-            _hitResolver?.Dispose();
-            _hitResolver = null;
-            _characterRespawner?.Dispose();
-            _characterRespawner = null;
+            _tick?.Dispose();
+            _tick = null;
             _metrics?.Dispose();
             _metrics = null;
         }
@@ -159,68 +154,29 @@ namespace ProjectS.Server.Core
             }
 
             _networkManager.CacheObjects(_characterPrefab, _config.Network.MaximumClients, asServer: true);
-            var spawnPointRotation = new SpawnPointRotation(spawnPoints.GetPoses());
-            var arenaCharacters = new ArenaCharacters(_config.Network.MaximumClients);
-            (AttackHandler attackHandler, DodgeValidator dodgeValidator) = CreateCombatHandlers(
-                arena,
-                spawnPointRotation,
-                arenaCharacters
-            );
+            ArenaCombat combat = CreateCombat(arena);
             _characterSpawner = new CharacterSpawner(
                 _networkManager,
                 _characterPrefab,
-                spawnPointRotation,
+                new SpawnPointRotation(spawnPoints.GetPoses()),
                 arena,
                 _characterRules,
-                new CharacterServerBinding(
-                    _movementValidator,
-                    dodgeValidator,
-                    attackHandler,
-                    _config.Combat.MaximumHealth
-                ),
-                attackHandler,
-                arenaCharacters
+                new CharacterServerBinding(_movementValidator, combat, combat, _config.Combat.MaximumHealth),
+                combat
             );
         }
 
-        private (AttackHandler AttackHandler, DodgeValidator DodgeValidator) CreateCombatHandlers(
-            Scene arena,
-            SpawnPointRotation spawnPoints,
-            ArenaCharacters characters
-        )
+        private ArenaCombat CreateCombat(Scene arena)
         {
-            CombatConfig combat = _config.Combat;
-            int capacity = _config.Network.MaximumClients;
-            TimeManager timeManager = _networkManager.TimeManager;
-            int ticksPerSecond = timeManager.TickRate;
-            AttackDefinition basicAttack = combat.BasicAttack.ToDefinition(ticksPerSecond);
-            CombatActionRules rules = _characterRules.Combat;
-            var combatants = new CombatTimelineRegistry(capacity);
-
-            uint respawnTicks = TickDuration.FromMilliseconds(combat.RespawnMilliseconds, ticksPerSecond);
-            _characterRespawner = new CharacterRespawner(characters, spawnPoints, respawnTicks, capacity);
-            var hitValidator = new RollbackHitValidator(_networkManager, arena, characters, basicAttack, capacity);
-            _hitResolver = new HitResolver(combatants, hitValidator, _characterRespawner, basicAttack, rules, capacity);
-            _hitResolver.Initialize(timeManager);
-            _metrics.TrackHits(_hitResolver);
-            _characterRespawner.Initialize(timeManager);
-
-            // The limit is per second, so its window is one second of ticks.
-            var rateLimiter = new RequestRateLimiter(
-                combat.MaximumAttackRequestsPerSecond,
-                (uint)ticksPerSecond,
-                capacity
+            ArenaCombatSettings settings = _config.Combat.ToArenaSettings(
+                _networkManager.TimeManager.TickRate,
+                _config.Network.MaximumClients
             );
-            var attackHandler = new AttackHandler(
-                rules,
-                combatants,
-                rateLimiter,
-                _hitResolver,
-                TickDuration.FromMilliseconds(combat.MaximumRewindMilliseconds, ticksPerSecond),
-                _metrics.RejectionLogger
-            );
-            var dodgeValidator = new DodgeValidator(rules, combatants, _hitResolver, _metrics.RejectionLogger);
-            return (attackHandler, dodgeValidator);
+            var hitValidator = new RollbackHitValidator(_networkManager, arena, settings.Attack, settings.Capacity);
+            var combat = new ArenaCombat(settings, hitValidator, _metrics.RejectionLogger);
+            _metrics.TrackHits(combat);
+            _tick.Run(combat);
+            return combat;
         }
 
         private static ArenaSpawnPoints FindSpawnPoints(Scene arena)

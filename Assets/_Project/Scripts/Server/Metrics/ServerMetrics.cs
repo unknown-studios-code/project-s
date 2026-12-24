@@ -1,6 +1,5 @@
 using System;
 using FishNet.Managing;
-using FishNet.Managing.Timing;
 using ProjectS.Server.Combat;
 using ProjectS.Server.Configuration;
 using ProjectS.Server.Core;
@@ -21,8 +20,7 @@ namespace ProjectS.Server.Metrics
         /// <param name="traffic">The running totals of the bytes the server sent and received.</param>
         public ServerMetrics(MetricsConfig config, NetworkManager networkManager, ITrafficCounter traffic)
         {
-            TimeManager timeManager = networkManager.TimeManager;
-            int ticksPerSecond = timeManager.TickRate;
+            int ticksPerSecond = networkManager.TimeManager.TickRate;
             _rejectionLogger = new MetricsRejectionLogger(new ConsoleRejectionLogger());
             _collector = new ServerMetricsCollector(
                 _rejectionLogger,
@@ -31,7 +29,7 @@ namespace ProjectS.Server.Metrics
                 ticksPerSecond,
                 config.MaxWindowSeconds * ticksPerSecond
             );
-            _collector.Initialize(timeManager, networkManager.ServerManager);
+            _collector.Initialize(networkManager.ServerManager);
 
             if (!config.IsEnabled)
             {
@@ -50,10 +48,22 @@ namespace ProjectS.Server.Metrics
         /// <summary>Gets the logger the server's request handlers log rejections through, counted for the metrics.</summary>
         public IRejectionLogger RejectionLogger => _rejectionLogger;
 
-        /// <summary>Counts the hits <paramref name="hitResolver"/> resolves, once the arena has loaded.</summary>
-        public void TrackHits(HitResolver hitResolver)
+        /// <summary>Counts the hits of <paramref name="combat"/>, once the arena has loaded.</summary>
+        public void TrackHits(ArenaCombat combat)
         {
-            _collector.TrackHits(hitResolver);
+            _collector.TrackHits(combat);
+        }
+
+        /// <summary>Marks the start of a tick, before any of its work.</summary>
+        public void BeginTick()
+        {
+            _collector.BeginTick();
+        }
+
+        /// <summary>Marks the end of a tick, after all of its work, and publishes what it measured.</summary>
+        public void EndTick()
+        {
+            _collector.EndTick();
         }
 
         public void Dispose()

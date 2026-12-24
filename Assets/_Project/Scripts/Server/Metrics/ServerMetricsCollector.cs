@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using FishNet.Connection;
 using FishNet.Managing.Server;
-using FishNet.Managing.Timing;
 using FishNet.Transporting;
 using ProjectS.Server.Combat;
 using Unity.Profiling;
@@ -11,7 +10,7 @@ namespace ProjectS.Server.Metrics
 {
     /// <summary>
     /// Measures the server on the network tick for the metrics endpoint: ticks run and how long each took (from
-    /// OnPreTick to OnPostTick), the longest tick of the last completed window, connected players, bytes sent and
+    /// <see cref="BeginTick"/> to <see cref="EndTick"/>), the longest tick of the last completed window, connected players, bytes sent and
     /// received, refused requests and resolved hits. The game thread owns every value; at the end of each tick it
     /// copies them into one snapshot under a lock held only for the copy, and the endpoint's thread copies that
     /// snapshot out under the same lock. Allocates nothing per tick once every rejection series has appeared.
@@ -38,9 +37,8 @@ namespace ProjectS.Server.Metrics
         private int _players;
         private long _hitsLanded;
         private long _hitsAbsorbed;
-        private TimeManager _timeManager;
         private ServerManager _serverManager;
-        private HitResolver _hitResolver;
+        private ArenaCombat _combat;
 
         /// <param name="rejections">The logger every server handler logs its rejections through.</param>
         /// <param name="traffic">The running totals of the bytes the server sent and received.</param>
@@ -63,41 +61,28 @@ namespace ProjectS.Server.Metrics
             _secondsPerUnit = 1d / clock.UnitsPerSecond;
         }
 
-        /// <summary>Starts timing every tick and counting the clients that connect and leave.</summary>
-        public void Initialize(TimeManager timeManager, ServerManager serverManager)
+        /// <summary>Starts counting the clients that connect and leave.</summary>
+        public void Initialize(ServerManager serverManager)
         {
-            _timeManager = timeManager;
             _serverManager = serverManager;
-            _timeManager.OnPreTick += OnTimeManagerPreTick;
-            _timeManager.OnPostTick += OnTimeManagerPostTick;
             _serverManager.OnRemoteConnectionState += OnServerManagerRemoteConnectionState;
         }
 
-        /// <summary>
-        /// Counts the hits <paramref name="hitResolver"/> resolves, from the arena's load on. Call it after the
-        /// resolver's <see cref="HitResolver.Initialize"/>, so each tick's duration includes the hits it resolved.
-        /// </summary>
-        public void TrackHits(HitResolver hitResolver)
+        /// <summary>Counts the hits of <paramref name="combat"/>, from the arena's load on.</summary>
+        public void TrackHits(ArenaCombat combat)
         {
-            _hitResolver = hitResolver;
-            _hitResolver.HitResolved += OnHitResolverHitResolved;
-
-            // OnPostTick handlers run in the order they subscribed, and the resolver subscribed after this collector:
-            // subscribing again ends the tick after the hits resolve, and publishes them on the tick that resolved them.
-            _timeManager.OnPostTick -= OnTimeManagerPostTick;
-            _timeManager.OnPostTick += OnTimeManagerPostTick;
+            _combat = combat;
+            _combat.HitResolved += OnCombatHitResolved;
         }
 
         public void Dispose()
         {
-            _timeManager.OnPreTick -= OnTimeManagerPreTick;
-            _timeManager.OnPostTick -= OnTimeManagerPostTick;
             _serverManager.OnRemoteConnectionState -= OnServerManagerRemoteConnectionState;
 
-            // The arena may never have loaded, so no resolver was tracked.
-            if (_hitResolver != null)
+            // The arena may never have loaded, so no fight was tracked.
+            if (_combat != null)
             {
-                _hitResolver.HitResolved -= OnHitResolverHitResolved;
+                _combat.HitResolved -= OnCombatHitResolved;
             }
         }
 
@@ -164,22 +149,12 @@ namespace ProjectS.Server.Metrics
             }
         }
 
-        private void OnTimeManagerPreTick()
-        {
-            BeginTick();
-        }
-
-        private void OnTimeManagerPostTick()
-        {
-            EndTick();
-        }
-
         private void OnServerManagerRemoteConnectionState(NetworkConnection connection, RemoteConnectionStateArgs args)
         {
             CountConnectionChange(args.ConnectionState);
         }
 
-        private void OnHitResolverHitResolved(HitResolution resolution)
+        private void OnCombatHitResolved(HitResolution resolution)
         {
             CountHit(resolution.Outcome);
         }
