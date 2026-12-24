@@ -43,17 +43,21 @@ namespace ProjectS.Tests.EditMode.Combat
             var dodgeRules = new DodgeRules(new DodgeDefinition(30, 11, 4f));
             _resolver = new HitResolver(_combatants, validator, respawner, attack, dodgeRules, Capacity);
             _combatants.Add(_attacker, new FakeDamageable(FullHealth));
-            _resolver.Schedule(new PendingHit(_attacker, HitTick, new PreciseTick(RewindTick), aimYaw: 0));
         }
 
-        [TestCase(ShownTick + 1, FullHealth)]
-        [TestCase(ShownTick, FullHealth - Damage)]
+        // A view between two ticks rewinds past the shown tick, toward the one before it.
+        [TestCase(ShownTick + 1, (byte)0, FullHealth)]
+        [TestCase(ShownTick, (byte)90, FullHealth)]
+        [TestCase(ShownTick, (byte)0, FullHealth - Damage)]
+        [TestCase(ShownTick - 1, (byte)90, FullHealth - Damage)]
         public void ResolveDueHits_TargetCameBackNearTheRewoundTick_LandsOnlyOnceItWasBack(
             uint respawnTick,
+            byte viewPercent,
             int expectedHealth
         )
         {
             // GIVEN
+            ScheduleHit(viewPercent);
             var target = new FakeDamageable(FullHealth);
             _combatants.Add(_target, target);
             _combatants.SetRespawnTick(_target, respawnTick);
@@ -74,6 +78,7 @@ namespace ProjectS.Tests.EditMode.Combat
         public void ResolveDueHits_KillingHit_RecordsWhenTheTargetComesBack()
         {
             // GIVEN
+            ScheduleHit(viewPercent: 0);
             _combatants.Add(_target, new FakeDamageable(Damage));
 
             // WHEN
@@ -86,6 +91,12 @@ namespace ProjectS.Tests.EditMode.Combat
                 Is.EqualTo(HitTick + RespawnTicks),
                 "The server must know when a killed character comes back, to ignore later swings at its body."
             );
+        }
+
+        private void ScheduleHit(byte viewPercent)
+        {
+            var rewindTick = new PreciseTick(RewindTick, viewPercent);
+            _resolver.Schedule(new PendingHit(_attacker, HitTick, rewindTick, aimYaw: 0));
         }
     }
 }
