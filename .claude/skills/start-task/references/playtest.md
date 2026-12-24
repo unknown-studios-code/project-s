@@ -8,11 +8,16 @@ The worker writes the scenario in the same task as the mechanic. The lead plays 
 
 Write the question a player would ask, and the numbers that answer it: "does a block in time stop the damage?" becomes "blocked 9 of 10 at 200 ms, 0 of 5 without blocking".
 
-Extend an existing scenario when the mechanic joins a situation it already plays (a second attack belongs in `chase`). Add one when the mechanic needs its own situation. The header of `scripts/playtest/run-playtest.mjs` lists what exists.
+Extend an existing scenario when the mechanic joins a situation it already plays (a second attack belongs in `chase`). Add one when the mechanic needs its own situation. `npm run playtest` lists what exists.
 
 ## Writing It
 
-A scenario spans three files in `scripts/playtest/`: its duration, bot and header line in `run-playtest.mjs`, its input and recorded values in `play-recorder.cs`, and its numbers in `report.mjs`.
+A scenario is a folder, `scripts/playtest/scenarios/<name>/`, and nothing outside it names it:
+
+- `play.cs` holds a class `Scenario : PlayScenario` whose `Play` presses the keys, one frame at a time. The shared moves (aim, chase, swing, a timed press) are in `PlayScenario`, at the end of `play-recorder.cs`.
+- `scenario.mjs` exports `scenario`: the question it answers, how long it plays, the bot's arguments and the report that prints its numbers. Measures that several scenarios need are in `recording.mjs`.
+
+A value the reports do not have yet is one `Add("name", value)` line in `Record` of `play-recorder.cs`; the report reads it as `frame.name`.
 
 - **Play like a person.** Press keys and move the mouse, and aim at `Movement.Graphic`, the body on screen. The character's root is where the client simulates it, which nobody sees.
 - **Compare the screen with the outcome.** Record both what the player saw when it acted and what the server answered, and report how often they agree.
@@ -25,9 +30,8 @@ A scenario spans three files in `scripts/playtest/`: its duration, bot and heade
 The worker checks the scripts without playing them, because playing needs player builds, which are the lead's:
 
 ```bash
-node --check scripts/playtest/run-playtest.mjs
-node --check scripts/playtest/report.mjs
-unity command script run --file scripts/playtest/play-recorder.cs --dry-run true
+node --check scripts/playtest/scenarios/<name>/scenario.mjs
+npm run playtest -- --scenario <name> --check
 ```
 
 ## Playing It
