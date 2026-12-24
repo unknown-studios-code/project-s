@@ -18,10 +18,9 @@ namespace ProjectS.Shared.Characters
     /// running until the dodge's window ends. A jump the <see cref="IMovementValidator"/> accepts lifts it off the ground.
     /// </summary>
     /// <remarks>
-    /// The server binds the character with <see cref="BindServer"/> and <see cref="BindDodge"/> before it spawns. On a
-    /// client the character moves once <see cref="SetMovementRules"/> has given it the server's settings, and its owner
-    /// sends input once <see cref="SetInputProvider"/> has given it a source; until then the owner sends a request
-    /// that holds still. A dead character holds still: its owner sends no input and the server ignores what arrives
+    /// <see cref="PlayerCharacter"/> gives it its rules on every side before it spawns, and its server binding on the
+    /// server. Its owner sends input once <see cref="SetInputProvider"/> has given it a source; until then the owner sends
+    /// a request that holds still. A dead character holds still: its owner sends no input and the server ignores what arrives
     /// without logging it, except a dodge, which the dodge validator refuses and logs. One that dies in the air still
     /// falls to the ground.
     /// </remarks>
@@ -64,8 +63,8 @@ namespace ProjectS.Shared.Characters
         /// </summary>
         public MovementPhase Phase => Motor.Phase;
 
-        /// <summary>Gets the rules the character moves by; null until <see cref="SetMovementRules"/> or the server's binding.</summary>
-        public MovementRules? Rules => Motor.Rules;
+        /// <summary>Gets the rules the character moves by.</summary>
+        public MovementRules Rules => Motor.Rules;
 
         // The server binds a character before it spawns, so the first use creates it rather than a network callback.
         private CharacterMotor Motor => _motor ??= new CharacterMotor(_characterController);
@@ -88,7 +87,6 @@ namespace ProjectS.Shared.Characters
         public override void OnStopServer()
         {
             // The pool hands this object to the next player, who must not inherit this character's server binding.
-            Motor.SetMovementRules(null);
             _validator = null;
             _dodgeValidator = null;
             _characterId = default;
@@ -97,36 +95,23 @@ namespace ProjectS.Shared.Characters
         /// <inheritdoc/>
         public override void OnStopClient()
         {
-            // The pool hands this object to the next character, which the client binds again when it spawns.
-            Motor.SetMovementRules(null);
+            // The pool hands this object to the next character, which may belong to another player.
             _inputProvider = null;
         }
 
-        /// <summary>Gives the character, before the server spawns it, what the server moves and checks it with.</summary>
-        /// <param name="id">The character's ID, named in every rejection the validator logs.</param>
-        /// <param name="validator">The server's check of every movement tick.</param>
-        /// <param name="rules">The movement rules built from the server config.</param>
+        /// <summary>Gives the character, before it spawns, the rules every side moves it by.</summary>
+        internal void SetRules(MovementRules rules)
+        {
+            Motor.Rules = rules;
+        }
+
+        /// <summary>Gives the character, before the server spawns it, what decides its movement and its dodges.</summary>
         [Server(UseIsStarted = true)]
-        public void BindServer(CharacterId id, IMovementValidator validator, MovementRules rules)
+        internal void BindServer(CharacterId id, CharacterServerBinding server)
         {
             _characterId = id;
-            _validator = validator;
-            Motor.SetMovementRules(rules);
-        }
-
-        /// <summary>Gives the character, after <see cref="BindServer"/> and before the spawn, what decides its dodges.</summary>
-        /// <param name="validator">The server's decision on each dodge the owner asks for.</param>
-        [Server(UseIsStarted = true)]
-        public void BindDodge(IDodgeValidator validator)
-        {
-            _dodgeValidator = validator;
-        }
-
-        /// <summary>Gives the character the rules a client predicts with, built from the settings the server sent.</summary>
-        /// <param name="rules">The rules, with the server's running speed, jump and dash.</param>
-        public void SetMovementRules(MovementRules rules)
-        {
-            Motor.SetMovementRules(rules);
+            _validator = server.Movement;
+            _dodgeValidator = server.Dodges;
         }
 
         /// <summary>
@@ -182,7 +167,7 @@ namespace ProjectS.Shared.Characters
             }
 
             // The source is asked while dead too, so a press made then is used up instead of dodging after respawn.
-            bool hasInput = _inputProvider != null && Rules.HasValue;
+            bool hasInput = _inputProvider != null;
             MoveRequest request = hasInput ? _inputProvider.GetMoveRequest() : default;
             return hasInput && !_health.IsDead ? request : new MoveRequest(0, 0, Motor.Yaw);
         }
@@ -200,7 +185,7 @@ namespace ProjectS.Shared.Characters
             using (_moveMarker.Auto())
             {
                 // A tick whose input is unknown (lost, late, or not received yet) holds the character where it is.
-                if (state.ContainsCreated() && Rules.HasValue)
+                if (state.ContainsCreated())
                 {
                     Move(request, state);
                 }

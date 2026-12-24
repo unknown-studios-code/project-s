@@ -325,7 +325,7 @@ public abstract class PlayScenario
         if (Mathf.Abs(error) >= 8f || Time.unscaledTime <= _nextAttack) return false;
         _swingsMade++;
         // The client drops a press made inside the cooldown, so the next one waits it out with a little to spare.
-        _nextAttack = Time.unscaledTime + Seconds(_stage.Me.Combat.Rules.Value.Attack.CooldownTicks) + 0.1f;
+        _nextAttack = Time.unscaledTime + Seconds(_stage.Me.Combat.Rules.Attack.CooldownTicks) + 0.1f;
         return true;
     }
 

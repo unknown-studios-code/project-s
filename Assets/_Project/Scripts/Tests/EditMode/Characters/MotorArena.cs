@@ -40,7 +40,7 @@ namespace ProjectS.Tests.EditMode.Characters
             Motor = new CharacterMotor(Controller);
             var jump = new JumpDefinition(HeightMeters, AirTimeTicks);
             var settings = new MovementSettings(SpeedMetersPerSecond, 1.1f, jump);
-            Motor.SetMovementRules(new MovementRules(settings, new DodgeDefinition(30, 11, 4f)));
+            Motor.Rules = new MovementRules(settings, new DodgeDefinition(30, 11, 4f));
         }
 
         public CharacterController Controller { get; }

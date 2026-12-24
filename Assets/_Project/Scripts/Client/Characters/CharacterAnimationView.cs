@@ -158,10 +158,9 @@ namespace ProjectS.Client.Characters
         {
             bool isInAir = _movement.Phase == MovementPhase.Airborne;
             _jump.MoveTo(_graphic.position.y, isInAir ? null : _movement.transform.position.y, Time.time);
-            if (_jump.IsInAir && _movement.Rules.HasValue)
+            if (_jump.IsInAir)
             {
-                double airTimeSeconds =
-                    _movement.Rules.Value.Jump.Definition.AirTimeTicks * _combat.TimeManager.TickDelta;
+                double airTimeSeconds = _movement.Rules.Jump.Definition.AirTimeTicks * _combat.TimeManager.TickDelta;
                 float shownSeconds = _jump.GetSecondsInAir(Time.time - _hold.LagSeconds);
                 _animator.SetFloat(_jumpTimeId, Mathf.Clamp01(shownSeconds / (float)airTimeSeconds));
             }
@@ -175,7 +174,7 @@ namespace ProjectS.Client.Characters
             }
             else if (action.State == CombatActionState.Dodge)
             {
-                float dodgeTicks = _combat.Rules.Value.Dodge.InvulnerabilityTicks;
+                float dodgeTicks = _combat.Rules.Dodge.InvulnerabilityTicks;
                 _animator.SetFloat(_dodgeTimeId, GetShownTicksSince(action.LastDodgeStartTick) / dodgeTicks);
                 PlayBody(_dodgeState, DodgeBlendSeconds);
             }
@@ -208,7 +207,7 @@ namespace ProjectS.Client.Characters
             if (isSwinging)
             {
                 float elapsedTicks = GetShownTicksSince(action.LastAttackStartTick);
-                float clipTime = SwingClipTime.GetNormalizedTime(_combat.Rules.Value.Attack, elapsedTicks);
+                float clipTime = SwingClipTime.GetNormalizedTime(_combat.Rules.Attack, elapsedTicks);
                 _animator.SetFloat(_swingTimeId, clipTime);
             }
 

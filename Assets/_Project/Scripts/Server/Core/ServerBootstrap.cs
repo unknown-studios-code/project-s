@@ -12,8 +12,7 @@ using ProjectS.Server.Characters;
 using ProjectS.Server.Combat;
 using ProjectS.Server.Configuration;
 using ProjectS.Server.Metrics;
-using ProjectS.Server.Networking;
-using ProjectS.Simulation.Characters;
+using ProjectS.Shared.Characters;
 using ProjectS.Simulation.Combat;
 using ProjectS.Simulation.Core;
 using UnityEngine;
@@ -51,10 +50,8 @@ namespace ProjectS.Server.Core
         private ServerConfig _config;
         private ServerMetrics _metrics;
         private bool _hasStarted;
-        private MovementRules _movementRules;
-        private DodgeDefinition _dodge;
+        private CharacterRules _characterRules;
         private MovementValidator _movementValidator;
-        private PredictionSettingsSender _predictionSettingsSender;
         private HitResolver _hitResolver;
         private CharacterRespawner _characterRespawner;
         private CharacterSpawner _characterSpawner;
@@ -81,9 +78,12 @@ namespace ProjectS.Server.Core
 
             ConfigureTransport(_config.Network);
             _metrics = new ServerMetrics(_config.Metrics, _networkManager, _trafficCounter);
-            _dodge = _config.Combat.Dodge.ToDefinition(_networkManager.TimeManager.TickRate);
-            CreateMovementHandlers(_config.Movement);
-            CreatePredictionSettingsSender();
+            _characterRules = _config.ToCharacterRules(_networkManager.TimeManager.TickRate);
+            _movementValidator = new MovementValidator(
+                _characterRules.Movement,
+                (float)_networkManager.TimeManager.TickDelta,
+                _metrics.RejectionLogger
+            );
             _networkManager.ServerManager.StartConnection();
         }
 
@@ -122,28 +122,6 @@ namespace ProjectS.Server.Core
                         + "the netem option in scripts/load-test/README.md, or run a development build."
                 );
             }
-        }
-
-        private void CreateMovementHandlers(MovementConfig movement)
-        {
-            MovementSettings settings = movement.ToSettings(_networkManager.TimeManager.TickRate);
-            _movementRules = new MovementRules(settings, _dodge);
-            _movementValidator = new MovementValidator(
-                _movementRules,
-                (float)_networkManager.TimeManager.TickDelta,
-                _metrics.RejectionLogger
-            );
-        }
-
-        private void CreatePredictionSettingsSender()
-        {
-            AttackTimings attackTimings = _config.Combat.BasicAttack.ToTimings(_networkManager.TimeManager.TickRate);
-            _predictionSettingsSender = new PredictionSettingsSender(
-                _networkManager.ServerManager,
-                _config.Movement.ToSettings(_networkManager.TimeManager.TickRate),
-                attackTimings,
-                _dodge
-            );
         }
 
         private void OnLocalServerConnectionState(ServerConnectionStateArgs args)
@@ -193,13 +171,15 @@ namespace ProjectS.Server.Core
                 _characterPrefab,
                 spawnPointRotation,
                 arena,
-                _predictionSettingsSender,
-                _movementValidator,
-                _movementRules,
+                _characterRules,
+                new CharacterServerBinding(
+                    _movementValidator,
+                    dodgeValidator,
+                    attackHandler,
+                    _config.Combat.MaximumHealth
+                ),
                 attackHandler,
-                dodgeValidator,
-                arenaCharacters,
-                _config.Combat.MaximumHealth
+                arenaCharacters
             );
         }
 
@@ -214,7 +194,7 @@ namespace ProjectS.Server.Core
             TimeManager timeManager = _networkManager.TimeManager;
             int ticksPerSecond = timeManager.TickRate;
             AttackDefinition basicAttack = combat.BasicAttack.ToDefinition(ticksPerSecond);
-            var rules = new CombatActionRules(basicAttack.Timings, _dodge);
+            CombatActionRules rules = _characterRules.Combat;
             var combatants = new CombatTimelineRegistry(capacity);
 
             uint respawnTicks = TickDuration.FromMilliseconds(combat.RespawnMilliseconds, ticksPerSecond);

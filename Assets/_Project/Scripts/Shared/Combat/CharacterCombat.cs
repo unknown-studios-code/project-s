@@ -16,8 +16,8 @@ namespace ProjectS.Shared.Combat
     /// other observers once the server accepts it.
     /// </summary>
     /// <remarks>
-    /// The server binds the character with <see cref="BindServer"/> before it spawns. On a client,
-    /// <see cref="SetRules"/> gives it the timings the server sent, which the presentation follows.
+    /// <see cref="PlayerCharacter"/> gives it its rules on every side before it spawns, and its server binding on the
+    /// server.
     /// </remarks>
     public class CharacterCombat : NetworkBehaviour
     {
@@ -45,11 +45,8 @@ namespace ProjectS.Shared.Combat
         /// </summary>
         public event Action<uint> DodgeRejected;
 
-        /// <summary>
-        /// Gets the rules a client presents attacks and dodges with, built from the timings the server sent; null on the
-        /// server and until the settings arrive.
-        /// </summary>
-        public CombatActionRules? Rules { get; private set; }
+        /// <summary>Gets the rules of the character's attack and dodge over time.</summary>
+        public CombatActionRules Rules { get; private set; }
 
         /// <inheritdoc/>
         public override void OnStopServer()
@@ -59,28 +56,18 @@ namespace ProjectS.Shared.Combat
             _characterId = default;
         }
 
-        /// <inheritdoc/>
-        public override void OnStopClient()
+        /// <summary>Gives the character, before it spawns, the rules every side runs its attack and dodge by.</summary>
+        internal void SetRules(CombatActionRules rules)
         {
-            // The pool hands this object to the next character, which the client binds again when it spawns.
-            Rules = null;
+            Rules = rules;
         }
 
         /// <summary>Gives the character, before the server spawns it, what decides its attack requests.</summary>
-        /// <param name="id">The character's ID, named in every rejection the handler logs.</param>
-        /// <param name="attackHandler">The server's decision on each attack request.</param>
         [Server(UseIsStarted = true)]
-        public void BindServer(CharacterId id, IAttackHandler attackHandler)
+        internal void BindServer(CharacterId id, IAttackHandler attackHandler)
         {
             _characterId = id;
             _attackHandler = attackHandler;
-        }
-
-        /// <summary>Gives the character the rules a client presents its attacks and dodges with.</summary>
-        /// <param name="rules">The rules, with the server's timings.</param>
-        public void SetRules(CombatActionRules rules)
-        {
-            Rules = rules;
         }
 
         /// <summary>Builds the request for an attack now, aimed where the character faces.</summary>

@@ -41,8 +41,8 @@ namespace ProjectS.Shared.Characters
             _stepOffsetMeters = controller.stepOffset;
         }
 
-        /// <summary>Gets the rules the body moves by; null until the server's settings are known.</summary>
-        public MovementRules? Rules { get; private set; }
+        /// <summary>Gets or sets the rules the body moves by.</summary>
+        public MovementRules Rules { get; set; }
 
         /// <summary>Gets how the body moves as its last tick left it.</summary>
         public MovementPhase Phase
@@ -61,15 +61,10 @@ namespace ProjectS.Shared.Characters
         /// <summary>Gets the yaw the body faces, as <see cref="MoveInputQuantization.QuantizeYaw"/> encodes it.</summary>
         public ushort Yaw => MoveInputQuantization.QuantizeYaw(_body.eulerAngles.y);
 
-        public void SetMovementRules(MovementRules? rules)
-        {
-            Rules = rules;
-        }
-
         /// <summary>Starts the dash of a dodge, which moves the body instead of running until it ends.</summary>
         public void StartDash(MoveRequest request)
         {
-            _dash = DodgeDash.Start(Rules.Value.Dash, request);
+            _dash = DodgeDash.Start(Rules.Dash, request);
         }
 
         /// <summary>
@@ -79,7 +74,7 @@ namespace ProjectS.Shared.Characters
         /// <returns>How far the tick moved the body, in world space, in meters.</returns>
         public Vector3 Move(MoveRequest request, float tickDeltaSeconds)
         {
-            JumpRules jump = Rules.Value.Jump;
+            JumpRules jump = Rules.Jump;
             bool isJumping = request.IsJumpPressed && JumpRules.CheckJump(Phase).IsAllowed;
             bool isInAir = isJumping || Phase == MovementPhase.Airborne;
 
@@ -136,12 +131,12 @@ namespace ProjectS.Shared.Characters
             System.Numerics.Vector2 displacement;
             if (_dash.IsRunning)
             {
-                displacement = _dash.GetStep(Rules.Value.Dash);
+                displacement = _dash.GetStep(Rules.Dash);
                 _dash = _dash.Advance();
             }
             else
             {
-                displacement = Rules.Value.GetDisplacement(request.DirectionX, request.DirectionZ, tickDeltaSeconds);
+                displacement = Rules.GetDisplacement(request.DirectionX, request.DirectionZ, tickDeltaSeconds);
             }
 
             return new Vector3(displacement.X, 0f, displacement.Y);

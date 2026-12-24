@@ -69,7 +69,7 @@ namespace ProjectS.Client.Core
             clientManager.OnClientConnectionState += OnLocalClientConnectionState;
             ICharacterInputProvider input = IsBot ? StartBot(clientManager) : _playerInput;
 
-            // Bound before connecting, so the settings the server sends on arrival are not missed.
+            // Bound before connecting, so no character spawns before it listens.
             _characterBinder = new LocalCharacterBinder(clientManager, input, _cameraRig);
             _hitFeedback = IsBot ? null : new LocalHitFeedback(clientManager, _hitCameraShake);
         }

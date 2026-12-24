@@ -85,13 +85,13 @@ namespace ProjectS.Client.UI.Debug
         private void OnViewForgeAttackOnCooldownClicked()
         {
             PlayerCharacter ownedCharacter = FindOwnedCharacter();
-            if (ownedCharacter == null || !ownedCharacter.Combat.Rules.HasValue)
+            if (ownedCharacter == null)
             {
                 _presenter.ShowNoOwnedCharacter();
                 return;
             }
 
-            AttackTimings timings = ownedCharacter.Combat.Rules.Value.Attack;
+            AttackTimings timings = ownedCharacter.Combat.Rules.Attack;
             uint swingTicks = timings.WindupTicks + timings.ActiveTicks + timings.RecoveryTicks;
             if (timings.CooldownTicks <= swingTicks)
             {
@@ -141,13 +141,13 @@ namespace ProjectS.Client.UI.Debug
         private void OnViewForgeDodgeOnCooldownClicked()
         {
             PlayerCharacter ownedCharacter = FindOwnedCharacter();
-            if (ownedCharacter == null || !ownedCharacter.Combat.Rules.HasValue)
+            if (ownedCharacter == null)
             {
                 _presenter.ShowNoOwnedCharacter();
                 return;
             }
 
-            DodgeDefinition dodge = ownedCharacter.Combat.Rules.Value.Dodge;
+            DodgeDefinition dodge = ownedCharacter.Combat.Rules.Dodge;
             if (dodge.CooldownTicks <= dodge.InvulnerabilityTicks)
             {
                 _presenter.ShowNoDodgeCooldownWindow();

@@ -11,7 +11,7 @@ public sealed class Scenario : PlayScenario
         if (s > 1.9f && s >= _nextShot && _shot < Shots)
         {
             // Spread over the whole swing and a little after it, however long the server makes it.
-            var timings = Stage.Me.Combat.Rules.Value.Attack;
+            var timings = Stage.Me.Combat.Rules.Attack;
             _nextShot = s + (Seconds(timings.WindupTicks + timings.ActiveTicks + timings.RecoveryTicks) + 0.3f) / Shots;
             ScreenCapture.CaptureScreenshot(Path.Combine(Stage.Folder, $"{_shot:00}.png"));
             Stage.Log("shot." + _shot);
