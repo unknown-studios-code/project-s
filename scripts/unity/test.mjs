@@ -59,10 +59,14 @@ const filterArgs = filter
   ? ['--filter', filter, '--filter-type', 'TestName']
   : ['--filter', `ProjectS.Tests.${mode}`, '--filter-type', 'Assembly'];
 
-// test status keeps the previous run's result, so remember it and ignore it until this run shows up.
-const baseline = JSON.stringify(unityPipeline(['test', 'status'], ['--detail', 'failures']));
+// An EditMode run answers once it has ended, a line for each test that ran. A PlayMode run reloads the domain, which would
+// drop that answer, so it only starts here: it prints nothing, and its exit code says whether it did.
+const isAsynchronous = mode === 'PlayMode';
 
-// An async dispatch prints nothing; its exit code is the only answer.
+// test status keeps the previous run's result, so remember it and ignore it until this run shows up. Two quick runs with the
+// same result look the same, which is why EditMode does not depend on this.
+const baseline = isAsynchronous ? JSON.stringify(unityPipeline(['test', 'status'], ['--detail', 'failures'])) : '';
+
 const dispatch = runUnity([
   'command',
   'test',
@@ -74,20 +78,36 @@ const dispatch = runUnity([
   '--mode',
   pipelineMode,
   '--async-tests',
-  'true',
+  String(isAsynchronous),
+  '--timeout',
+  String(TIMEOUT_SECONDS),
+  '--format',
+  'json',
   ...filterArgs,
   '--no-banner',
 ]);
-if (dispatch.status !== 0) {
+if (isAsynchronous && dispatch.status !== 0) {
   say('red', `FAIL  the Editor did not accept the ${mode} run. Check 'unity status'.`);
   process.exit(1);
 }
 
+// What test status would say of the tests that ran. A run with a failed test exits with an error too, so the lines count.
+function summarize(lines) {
+  const results = lines
+    .split('\n')
+    .filter((line) => line.startsWith('{"fullName"'))
+    .map((line) => JSON.parse(line));
+  const count = (status) => results.filter((test) => test.status === status).length;
+  const [passed, failed, skipped] = ['Passed', 'Failed', 'Skipped'].map(count);
+  const inconclusive = results.length - passed - failed - skipped;
+  return { summary: { total: results.length, passed, failed, skipped, inconclusive }, results: results.filter((test) => test.status !== 'Passed') };
+}
+
 const started = performance.now();
-let final = null;
+let final = isAsynchronous ? null : summarize(dispatch.stdout);
 let runObserved = false;
 
-for (let i = 1; i <= MAX_POLLS; i++) {
+for (let i = 1; i <= MAX_POLLS && final === null; i++) {
   await sleep(POLL_SECONDS * 1000);
 
   // The Editor goes silent across the domain reload that entering Play Mode triggers.
@@ -107,7 +127,6 @@ for (let i = 1; i <= MAX_POLLS; i++) {
 
   if (state === 'completed') {
     final = status;
-    break;
   }
 }
 
