@@ -23,7 +23,7 @@ _Adapt the list below — add, remove, or reorder items to fit the task._
 3. [Verification method]
 4. [Test requirement]
 5. [Documentation update]
-6. [Verified with Multiplayer Play Mode: a dedicated server and at least two clients — networked changes only]
+6. [The playtest passes: a dedicated server and two clients at 150 ms (`npm run playtest -- --all`) — changes to networked or gameplay code only]
 7. Branch created following naming convention and link added to Notion task property "Branch"
 8. PR created, checks green, reviewed by an agent (`/code-review`) and merged by the author
 
@@ -125,7 +125,7 @@ _These are guidelines, not hard gates. Use judgment._
 - [ ] Performance impact quantified when applicable (before/after)
 - [ ] Assembly Dependencies shown when crossing assembly boundaries
 - [ ] Network & Authority shows before and after for netcode changes, and authority stays on the server
-- [ ] Networked changes close with a Multiplayer Play Mode check (dedicated server and two or more clients)
+- [ ] Changes to networked or gameplay code close with the playtest; nothing asks the user to play
 - [ ] Test Coverage lists specific files and scenarios
 - [ ] Risks are categorized with emoji (🔴🟠🟡🟢🔵) matching severity; rollback strategy included for risky changes
 - [ ] PR workflow items close the Definition of Done

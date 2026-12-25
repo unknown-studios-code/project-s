@@ -25,8 +25,8 @@ When asked to create or refine a task, story, or epic, you must execute the foll
 1. **Architectural & Design Context** — Invoke `read-gdd` to resolve and fetch the GDD chapters that govern the feature. Then read the project's conventions: the `.asmdef` files of the layers the work touches, and any `.claude/rules/*.md` file that exists.
 2. **Template Selection** — Determine the right template from what the user describes (see table below).
 3. **Read the template** — Always read the chosen template file from `${CLAUDE_SKILL_DIR}/templates/` first. Do not work from memory.
-4. **Grill the design** — Always invoke the `mattpocock-skills:grill-me` skill before writing any section, even when the request looks complete. Seed its design tree with every required section of the chosen template, the GDD facts from step 1, and the chapter 19 open questions that touch the work. Find facts yourself (repository, GDD, Notion) and put only decisions to the user, each with your recommended answer. Write nothing until the frontier is empty and the user confirms the shared understanding; then break the work into actionable, granular technical sub-tasks or implementation steps from the settled decisions.
-5. **Testing Strategy:** Define clear acceptance criteria and outline the tests `.claude/rules/unity-testing.md` asks for: EditMode for Simulation rules, Server handlers (including rejections) and Client Presenters; PlayMode only where the behavior needs frames, physics or scenes; Multiplayer Play Mode scenarios for the user to run on networked work.
+4. **Grill the design** — Always invoke the `mattpocock-skills:grilling` skill before writing any section, even when the request looks complete (inside a `/start-task` run, see [Mode for Runs](#mode-for-runs)). Seed its design tree with every required section of the chosen template, the GDD facts from step 1, and the chapter 19 open questions that touch the work. Find facts yourself (repository, GDD, Notion) and put only decisions to the user, each with your recommended answer. Write nothing until the frontier is empty and the user confirms the shared understanding; then break the work into actionable, granular technical sub-tasks or implementation steps from the settled decisions.
+5. **Testing Strategy:** Define clear acceptance criteria and outline the tests `.claude/rules/unity-testing.md` asks for: EditMode for Simulation rules, Server handlers (including rejections) and Client Presenters; PlayMode only where the behavior needs frames, physics or scenes; a playtest scenario for every mechanic and all networked work, with the question it answers and what it measures (`.claude/skills/start-task/references/playtest.md`). An agent runs all of them: no criterion asks the user to play, look or judge.
 6. **Fill the template** — Produce a complete markdown document following the template structure exactly. Adapt optional sections when they add value.
 7. **Humanize the prose** — Invoke the `humanizer:humanizer` skill on the document's prose: the description, implementation notes, risk and mitigation text, and table cells that hold sentences. It rewrites wording only. Template headings, the risk emoji, property values, file paths, identifiers, code blocks, `<mention-page>` tags and Notion table markup stay exactly as written. Apply it the same way when refining an existing page.
 8. **Apply quality checks** — Run through the template's Quality Checks checklist before creating the page.
@@ -45,6 +45,14 @@ All template paths are relative to `${CLAUDE_SKILL_DIR}/templates/`:
 | Large initiative, multi-story body    | `epic.md`         | Epics    |
 
 If the type is unclear, make it the first question of the grilling session in step 4, then read the template it picks.
+
+## Mode for Runs
+
+A `/start-task` run creates and refines pages while the user is away, so it does not interview in the middle. Everything else in this file holds: the same reading, template, prose pass and quality checks. Step 4 changes:
+
+- **Before the run's code starts**, the open decisions of the page join the run's one round of questions, asked through `mattpocock-skills:grilling` together with those of its other tasks.
+- **Later**, the lead answers each open decision itself when it can be undone, from the GDD, the rules and the code, and writes it in the page as decided by the run, with the reason. One that cannot be undone goes into the page as open, and the run parks the task with that question.
+- **The parent story** is the one of the current branch. Do not ask.
 
 ## Refinement Mode
 
@@ -67,7 +75,7 @@ For any feature or technical task involving gameplay or networked state, the imp
 
 When a piece seems to need two layers, it is usually two pieces. Split it.
 
-Record the networked part in the template's **Network & Authority** section (feature and tech templates), list every value balance may change under **Tunable Parameters** so it lives in data, and list **Telemetry** events when the feature creates behavior worth measuring. A networked feature or fix closes its Definition of Done with a Multiplayer Play Mode check: a dedicated server and at least two clients.
+Record the networked part in the template's **Network & Authority** section (feature and tech templates), list every value balance may change under **Tunable Parameters** so it lives in data, and list **Telemetry** events when the feature creates behavior worth measuring. A mechanic or a networked change closes its Definition of Done with the playtest: a dedicated server and two clients at 150 ms, played by an agent, with the scenario it adds or extends and what that measures.
 
 ## Cross-Template Rules
 
@@ -149,7 +157,7 @@ Use the data source URLs owned by `track-task`. The template decides the databas
 | `Branch`, `Pull Request` | Leave empty                                                          | Leave empty                | —                                            |
 | `ID`                     | **Not settable** — auto-increment. Read it back to report `PJST-<n>` | Same, `PJSS-<n>`           | Same, `PJSE-<n>`                             |
 
-Ask which story (or epic) the page belongs to when the user did not say. Do not create an orphan task silently.
+Ask which story (or epic) the page belongs to when the user did not say; in a run it is the story of the current branch. Do not create an orphan task silently.
 
 **Body formatting.** The page body is Notion-flavored Markdown, which is not standard Markdown:
 
@@ -165,9 +173,10 @@ Ask which story (or epic) the page belongs to when the user did not say. Do not 
 Before creating the page, verify:
 
 - The GDD and the project's conventions were consulted, and every load-bearing GDD detail was checked against the fetched Notion page, not memory.
-- The grilling session ran to an empty frontier and the user confirmed it; every decision in the page traces to an answer from it or to a fact you read.
+- The grilling session ran to an empty frontier and the user confirmed it, or the run decided under [Mode for Runs](#mode-for-runs); every decision in the page traces to an answer, to a fact you read, or to a reason the page gives.
+- Every acceptance criterion can be shown by a test, a playtest measure or a picture an agent looks at. None waits for the user to try it.
 - Every piece of the design sits in one layer, and no client code decides an authoritative outcome.
-- Networked work fills Network & Authority and ends with a Multiplayer Play Mode check; tunable values are data, not constants.
+- Networked work fills Network & Authority; it and every mechanic end with the playtest check; tunable values are data, not constants.
 - Template structure is followed (not copy-pasted placeholders).
 - File paths respect `Assets/_Project/` and the naming conventions.
 - Assembly dependencies are documented when crossing boundaries, and follow the allowed direction.

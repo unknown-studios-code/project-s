@@ -31,7 +31,7 @@ Use to fix identified defects and problems. Adapt sections as needed — some bu
 - **Reproducibility:** [100% / Intermittent with frequency]
 - **Packages/Services:** [if relevant]
 - **Side:** [Client, server, or both — where the defect shows and where the wrong state lives]
-- **Network Setup:** [Editor only, Multiplayer Play Mode, or dedicated server build; number of connected clients]
+- **Network Setup:** [Editor only, the playtest (dedicated server and two clients), or dedicated server build; number of connected clients]
 - **Network Conditions:** [Latency, packet loss and jitter, and whether they were simulated or real]
 
 ---
@@ -53,7 +53,7 @@ _Adapt the list below — add, remove, or reorder items to fit the bug._
 3. No errors in Console
 4. Regression test added to [test file path]
 5. Fix tested on relevant targets: [Windows client, macOS client, Linux dedicated server, Editor Play Mode]
-6. [Fix verified with Multiplayer Play Mode under the network setup and conditions that reproduced it — networked bugs only]
+6. [A playtest scenario that failed with the bug passes with the fix, under the network conditions that reproduced it — networked and gameplay bugs only]
 7. Branch created and link added to Notion task property "Branch"
 8. PR created, checks green, reviewed by an agent (`/code-review`) and merged by the author
 
@@ -115,7 +115,7 @@ _These are guidelines, not hard gates. Simple bugs need fewer checks._
 - [ ] Networked bugs state the side, the network setup and the network conditions that reproduce them
 - [ ] Root Cause Analysis explains WHY (not just WHAT)
 - [ ] Regression test added (for logic bugs; not always needed for asset/config fixes)
-- [ ] Fix tested on affected platforms, and under Multiplayer Play Mode for networked bugs
+- [ ] Fix tested on affected platforms, and by a playtest scenario for networked and gameplay bugs
 - [ ] Technical Refinement identifies the affected layer assembly and feature folder
 - [ ] Risks section can be empty if the fix has no side effects; when present, risks are categorized with emoji (🔴🟠🟡🟢🔵) matching severity
 - [ ] PR workflow items close the Definition of Done

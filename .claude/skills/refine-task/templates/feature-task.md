@@ -23,7 +23,7 @@ _Adapt the list below — add, remove, or reorder items to fit the task._
 4. [Write tests for specific scenarios]
 5. [Profile and verify performance target]
 6. `npm run check` and the EditMode suite pass (a clean Unity Console is not enough)
-7. [Verified with Multiplayer Play Mode: a dedicated server and at least two clients, with the server rejecting invalid client requests — networked work only]
+7. [The playtest scenario `<name>` passes: a dedicated server and two clients at 150 ms, measuring [what it measures], with the server rejecting invalid client requests — mechanics and networked work only]
 8. [XML documentation stating the contract on exposed Simulation and Shared members]
 9. Branch created following naming convention and link added to Notion task property "Branch"
 10. PR created following PR template and link added to Notion task property "Pull Request"
@@ -153,7 +153,7 @@ _These are guidelines, not hard gates. Use judgment._
 - [ ] Network & Authority filled for networked features: the server validates, the client only requests and predicts
 - [ ] Values that balance may change are listed as Tunable Parameters in data, not as constants
 - [ ] Telemetry events listed when the feature creates behavior worth measuring
-- [ ] Networked features close with a Multiplayer Play Mode check (dedicated server and two or more clients)
+- [ ] Mechanics and networked features close with a playtest scenario and what it measures; nothing asks the user to play
 - [ ] Test Coverage lists specific files and scenarios
 - [ ] Risks are implementation-specific (not generic) and categorized with emoji (🔴🟠🟡🟢🔵) matching severity
 - [ ] Performance Budget included for performance-sensitive features
