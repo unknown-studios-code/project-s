@@ -6,8 +6,8 @@ using System.Linq;
 using NUnit.Framework;
 using ProjectS.Client.Bots;
 using ProjectS.Simulation.Combat;
+using ProjectS.Tests.EditMode.Core;
 using UnityEngine;
-using AllocationConstraints = UnityEngine.TestTools.Constraints.ConstraintExtensions;
 
 namespace ProjectS.Tests.EditMode.Bots
 {
@@ -257,8 +257,8 @@ namespace ProjectS.Tests.EditMode.Bots
 
             // THEN
             Assert.That(
-                decide,
-                AllocationConstraints.AllocatingGCMemory(Is.Not),
+                AllocationCounter.Count(decide),
+                Is.Zero,
                 "A decision runs for every bot several times a second and must leave no garbage."
             );
         }
