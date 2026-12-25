@@ -1,10 +1,14 @@
-import { distance, milliseconds, percentile, wanderingBot } from '../../recording.mjs';
-import { say } from '../../../unity/_lib.mjs';
+import { distance, percentile, wanderingBot } from '../../recording.mjs';
+import { limit, note, share } from '../../verdict.mjs';
 
 // A foot stands on the ground while the bone at its ball is this close to it.
 const plantedHeightMeters = 0.02;
 // How long the character has run one way before a step counts as a step of that run.
 const settledSeconds = 0.2;
+// A foot that slides farther than this while it stands is seen to skate.
+const slipCentimeters = 10;
+// Movement is predicted, so the server's 150 ms must not show: a tick to send the key, one to simulate it and the smoothing.
+const answerMilliseconds = 120;
 const directions = ['forward', 'right', 'backward', 'left'];
 
 // The way the character runs relative to its facing, or null while it is not at full speed. Measured over a tenth of a
@@ -53,37 +57,48 @@ function footSlips(frames, foot, speedMetersPerSecond) {
   return slips;
 }
 
-function reportFeet(frames, config) {
+function feetMeasures(frames, config) {
   const slips = ['lf', 'rf'].flatMap((foot) => footSlips(frames, foot, config.Movement.SpeedMetersPerSecond));
-  for (const direction of directions) {
-    const steps = slips.filter((step) => step.direction === direction).map((step) => step.slip);
-    const summary = steps.length > 0 ? `median ${percentile(steps, 0.5).toFixed(1)} cm, worst ${Math.max(...steps).toFixed(1)} cm` : 'no whole step at full speed';
-    say('', `      foot slip      ${direction.padEnd(8)} ${steps.length} steps, ${summary}`);
-  }
+  return [
+    share('planted feet', slips.filter(({ slip }) => slip <= slipCentimeters).length, slips.length, `steps at full speed slid ${slipCentimeters} cm or less`),
+    ...directions.map((direction) => {
+      const steps = slips.filter((step) => step.direction === direction).map((step) => step.slip);
+      const summary = steps.length > 0 ? `median ${percentile(steps, 0.5).toFixed(1)} cm, worst ${Math.max(...steps).toFixed(1)} cm` : 'no whole step';
+      return note(`slip ${direction}`, `${steps.length} steps, ${summary}`);
+    }),
+  ];
 }
 
-function reportMove(frames, events, config) {
-  for (const { t, name } of events.filter((event) => /^key\.W\./.test(event.name))) {
-    const isDown = name.endsWith('.down');
-    const start = frames.findIndex((frame) => frame.t >= t);
-    const moved = frames.findIndex((frame, index) => {
-      const later = frames[index + 8];
-      const speed = later ? distance(frame, later, 'grX', 'grZ') / (later.t - frame.t) : 0;
-      return index >= start && later && (isDown ? speed > 1 : speed < 0.2);
+// How long the body on screen took to move after a press of W, or to stand still after its release: the slowest, in milliseconds.
+function slowestAnswer(frames, events, isDown) {
+  const answers = events
+    .filter(({ name }) => name === (isDown ? 'key.W.down' : 'key.W.up'))
+    .map(({ t }) => {
+      const start = frames.findIndex((frame) => frame.t >= t);
+      const answer = frames.findIndex((frame, index) => {
+        const later = frames[index + 8];
+        const speed = later ? distance(frame, later, 'grX', 'grZ') / (later.t - frame.t) : 0;
+        return index >= start && later && (isDown ? speed > 1 : speed < 0.2);
+      });
+      return answer < 0 ? Infinity : Math.round(1000 * (frames[answer].t - t));
     });
-    const action = isDown ? 'press' : 'release';
-    if (moved < 0) {
-      say('red', `      ${action} W        the character never ${isDown ? 'moved' : 'stopped'}`);
-    } else {
-      say('', `      ${action} W        the character ${isDown ? 'moves' : 'stops'} after ${milliseconds(frames[moved].t - t)}`);
-    }
-  }
-  reportFeet(frames, config);
+  return answers.length > 0 ? Math.max(...answers) : Infinity;
+}
+
+function measureMove({ frames, events, config }) {
+  const dodges = events.filter(({ name }) => name === 'key.LeftShift.down');
+  const answered = dodges.filter(({ t }) => events.some((event) => event.name === 'me.dodge' && event.t >= t && event.t < t + 0.2));
+  return [
+    limit('start', slowestAnswer(frames, events, true), 'the slowest start after pressing W, in ms', { maximum: answerMilliseconds }),
+    limit('stop', slowestAnswer(frames, events, false), 'the slowest stop after releasing W, in ms', { maximum: answerMilliseconds }),
+    share('dodges', answered.length, dodges.length, 'presses of the dodge key dodged'),
+    ...feetMeasures(frames, config),
+  ];
 }
 
 export const scenario = {
   about: 'run, stop, strafe, turn and dodge: input delay, smoothness and foot slip',
   seconds: 22,
   bot: wanderingBot,
-  report: ({ frames, events, config }) => reportMove(frames, events, config),
+  measure: measureMove,
 };

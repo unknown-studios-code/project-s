@@ -1,7 +1,21 @@
-import { damageWindowSeconds, feedbackWindowSeconds, healthDrops, isJudged, milliseconds, percentile, reportHitFeedback, reportHits, reportSilentMisses, wanderingBot, windupSeconds } from '../../recording.mjs';
-import { say } from '../../../unity/_lib.mjs';
+import {
+  damageWindowSeconds,
+  feedbackWindowSeconds,
+  healthDrops,
+  hitFeedback,
+  hitMeasures,
+  isJudged,
+  milliseconds,
+  percentile,
+  silentMisses,
+  wanderingBot,
+  windupSeconds,
+} from '../../recording.mjs';
+import { note, share } from '../../verdict.mjs';
 
 const ticksPerSecond = 30;
+// The blade has to be in front of the character while its hitbox is open, give or take one tick.
+const strikeSeconds = 0.05;
 // What a player feels of a hit, as each frame of the recording shows it: the pose of either body stands still, the camera is
 // away from its orbit, or the body that was hit makes a sound.
 const feedback = {
@@ -25,27 +39,20 @@ function strikeDelay(frames, swing, seconds) {
   return opening && delays.length > 0 ? delays[0] : null;
 }
 
-function reportStrikes(frames, swings, seconds) {
+function strikeMeasures(frames, swings, seconds) {
   const delays = swings.map((swing) => strikeDelay(frames, swing, seconds)).filter((delay) => delay !== null);
-  if (delays.length === 0) {
-    say('red', '      strike         no swing opened its hitbox on screen');
-    return;
-  }
-  const worst = delays.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
-  const median = percentile(delays, 0.5);
-  say('', `      strike         the blade crosses the front ${milliseconds(median)} after the hitbox opens, worst ${milliseconds(worst)}, in ${delays.length} swings`);
+  const onTime = delays.filter((delay) => Math.abs(delay) <= strikeSeconds);
+  const worst = delays.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+  return [
+    share('strikes', onTime.length, delays.length, `swings brought the blade to the front within ${milliseconds(strikeSeconds)} of the hitbox opening`),
+    ...(delays.length > 0 ? [note('strike time', `median ${milliseconds(percentile(delays, 0.5))} after it opens, worst ${milliseconds(worst)}`)] : []),
+  ];
 }
 
-function reportChase(frames, events, config) {
+function measureChase(recording) {
+  const { frames, events, config } = recording;
   const attack = config.Combat.BasicAttack;
   const windup = windupSeconds(config);
-  reportHits(frames, events, config, () => true);
-  reportStrikes(
-    frames,
-    events.filter((event) => event.name === 'me.attack'),
-    windup + Math.ceil((attack.ActiveMilliseconds * ticksPerSecond) / 1000) / ticksPerSecond + 0.1
-  );
-
   const drops = [...healthDrops(events, 'other', config), ...healthDrops(events, 'me', config)];
   // The opponent's own swing makes it sound too, so a miss while it swings tells nothing.
   const misses = events
@@ -53,13 +60,18 @@ function reportChase(frames, events, config) {
     .map(({ t }) => ({ from: t + windup, to: t + windup + damageWindowSeconds }))
     .filter(({ from, to }) => !drops.some(({ t }) => t > from - feedbackWindowSeconds && t < to))
     .filter(({ from, to }) => !events.some(({ t, name }) => name === 'other.attack' && t > from - 1 && t < to));
-  reportHitFeedback(frames, healthDrops(events, 'other', config), feedback);
-  reportSilentMisses(frames, misses, feedback);
+  const swings = events.filter((event) => event.name === 'me.attack');
+  return [
+    ...hitMeasures(recording),
+    ...strikeMeasures(frames, swings, windup + Math.ceil((attack.ActiveMilliseconds * ticksPerSecond) / 1000) / ticksPerSecond + 0.1),
+    ...hitFeedback(frames, healthDrops(events, 'other', config), feedback),
+    silentMisses(frames, misses, feedback),
+  ];
 }
 
 export const scenario = {
   about: 'chase a moving bot and swing at it: do hits on screen count, does the blade strike when they do, and are they felt?',
   seconds: 50,
   bot: wanderingBot,
-  report: ({ frames, events, config }) => reportChase(frames, events, config),
+  measure: measureChase,
 };

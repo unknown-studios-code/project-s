@@ -147,7 +147,10 @@
     ],
     "Stop": [
       {
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/check-on-stop.mjs\"" }]
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/check-on-stop.mjs\"" },
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/keep-run-going.mjs\"" }
+        ]
       }
     ]
   }

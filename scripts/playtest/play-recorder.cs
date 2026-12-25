@@ -1,7 +1,7 @@
 // Plays the owned character with a virtual keyboard and mouse and records what the client shows, frame by frame. What it plays
 // is the Scenario class of scenarios/<name>/play.cs: run-playtest.mjs joins that file to this one and compiles both in memory
 // in the open Editor (unity command script run), so neither is ever part of a build or needs a .meta. It writes frames.csv
-// and events.csv into the scenario's folder under Logs/playtest/.
+// and events.csv into the run's folder under Logs/playtest/<name>/.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,11 +19,11 @@ using UnityEngine.InputSystem.LowLevel;
 
 public static class PlayRecorderEntry
 {
-    public static string Start(string folder, float settleSeconds, float playSeconds)
+    public static string Start(string folder, float settleSeconds, float playSeconds, int seed)
     {
         var go = new GameObject("PlayRecorder");
         UnityEngine.Object.DontDestroyOnLoad(go);
-        go.AddComponent<PlayRecorder>().Prepare(folder, settleSeconds, playSeconds);
+        go.AddComponent<PlayRecorder>().Prepare(folder, settleSeconds, playSeconds, seed);
         return "started";
     }
 }
@@ -37,6 +37,7 @@ public sealed class PlayRecorder : MonoBehaviour
     private readonly List<string> _names = new();
     private string _folder;
     private float _settleSeconds, _playSeconds, _t0;
+    private int _seed;
     private bool _button, _finished, _hasNames, _isRowStarted;
     private Keyboard _keyboard;
     private Mouse _mouse;
@@ -50,9 +51,9 @@ public sealed class PlayRecorder : MonoBehaviour
     private Animator _animator, _otherAnimator;
     private AudioSource _audio, _otherAudio;
 
-    public void Prepare(string folder, float settleSeconds, float playSeconds)
+    public void Prepare(string folder, float settleSeconds, float playSeconds, int seed)
     {
-        (_folder, _settleSeconds, _playSeconds) = (folder, settleSeconds, playSeconds);
+        (_folder, _settleSeconds, _playSeconds, _seed) = (folder, settleSeconds, playSeconds, seed);
     }
 
     private void Start()
@@ -87,7 +88,7 @@ public sealed class PlayRecorder : MonoBehaviour
             else if (!n.IsOwner && _other == null) { _other = c; Hook(c, "other"); _otherAnimator = c.GetComponentInChildren<Animator>(); _otherAudio = c.GetComponent<AudioSource>(); }
         }
         if (_me == null || _other == null) return false;
-        _scenario.Begin(new PlayStage(_me, _other, _camera, _nm, _folder, Log));
+        _scenario.Begin(new PlayStage(_me, _other, _camera, _nm, _folder, _seed, Log));
         return true;
     }
 
@@ -219,9 +220,9 @@ public sealed class PlayRecorder : MonoBehaviour
 /// <summary>What a scenario plays with: the two characters, the camera it aims by and where the recording goes.</summary>
 public sealed class PlayStage
 {
-    public PlayStage(PlayerCharacter me, PlayerCharacter other, Camera camera, NetworkManager network, string folder, Action<string> log)
+    public PlayStage(PlayerCharacter me, PlayerCharacter other, Camera camera, NetworkManager network, string folder, int seed, Action<string> log)
     {
-        (Me, Other, Camera, Network, Folder, Log) = (me, other, camera, network, folder, log);
+        (Me, Other, Camera, Network, Folder, Seed, Log) = (me, other, camera, network, folder, seed, log);
     }
 
     public PlayerCharacter Me { get; }
@@ -233,6 +234,9 @@ public sealed class PlayStage
     public NetworkManager Network { get; }
 
     public string Folder { get; }
+
+    /// <summary>Gets what a scenario that plays at random starts from. Each run of a playtest has its own.</summary>
+    public int Seed { get; }
 
     /// <summary>Gets what writes a line to events.csv.</summary>
     public Action<string> Log { get; }

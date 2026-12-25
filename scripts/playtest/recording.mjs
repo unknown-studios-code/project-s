@@ -1,8 +1,8 @@
-// Reads a playtest recording and measures it in the terms a player would use: what every scenario prints, and what more than
-// one of them needs. A scenario's own numbers are in its folder under scenarios/.
+// Reads a playtest recording and measures it in the terms a player would use: what every scenario measures, and what more
+// than one of them needs. A scenario's own measures are in its folder under scenarios/.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { say } from '../unity/_lib.mjs';
+import { findRespawns, limit, note, share, teleportMeters } from './verdict.mjs';
 
 const ticksPerSecond = 30;
 // Compiling the recorder freezes the Editor for most of a second, and its client then needs up to two more to catch up with
@@ -47,39 +47,67 @@ export const milliseconds = (seconds) => `${Math.round(1000 * seconds)} ms`;
 export const distance = (a, b, x, z) => Math.hypot(b[x] - a[x], b[z] - a[z]);
 export const frameAt = (frames, time) => frames.find((frame) => frame.t >= time) ?? frames[frames.length - 1];
 
-// A step of more than a meter in one frame: a teleport on screen, unless the character respawned.
-function countJumps(frames, x, z) {
-  return frames.slice(1).filter((frame, index) => distance(frames[index], frame, x, z) > 1).length;
+// The fastest thing in the game: a dodge covers its whole distance inside its invulnerability.
+export const fastestMetersPerSecond = ({ Movement, Combat }) =>
+  Math.max(Movement.SpeedMetersPerSecond, Combat.Dodge.DistanceMeters / (Combat.Dodge.InvulnerabilityMilliseconds / 1000));
+
+// A speed is measured over this long, because one frame of a smoothed body is too short to give one.
+const speedSeconds = 0.1;
+
+// The fastest a body on screen went, in m/s. A respawn moves it, which is no speed.
+function topSpeed(frames, x, z, isRespawning) {
+  let fastest = { speed: 0, t: 0 };
+  let last = 0;
+  frames.forEach((frame, first) => {
+    while (last < frames.length - 1 && frames[last].t - frame.t < speedSeconds) {
+      last++;
+    }
+    // The end of the recording leaves less than that to measure over.
+    if (frames[last].t - frame.t >= speedSeconds && last > first && !isRespawning(frame.t) && !isRespawning(frames[last].t)) {
+      const speed = distance(frame, frames[last], x, z) / (frames[last].t - frame.t);
+      fastest = speed > fastest.speed ? { speed, t: frame.t } : fastest;
+    }
+  });
+  return fastest;
 }
 
-export function reportCommon(frames, events) {
+// Smoothing spreads a correction over many frames, so no single one shows it as a teleport, but the player sees the body fly.
+// The measure is the teleport's own: a meter farther than anything in the game can go, here in a tenth of a second.
+function speedMeasures({ frames, events, config }) {
+  const maximum = Number((fastestMetersPerSecond(config) + teleportMeters / speedSeconds).toFixed(1));
+  return [
+    ['my top speed', 'me', 'grX', 'grZ'],
+    ['its top speed', 'other', 'oGrX', 'oGrZ'],
+  ].flatMap(([name, who, x, z]) => {
+    const { speed, t } = topSpeed(frames, x, z, findRespawns(events, config, who));
+    return [limit(name, Number(speed.toFixed(1)), 'the fastest the body went on screen, in m/s', { maximum }), note(`${name} at`, `${t.toFixed(2)} s`)];
+  });
+}
+
+export function commonMeasures(recording) {
+  const { frames } = recording;
   const steps = frames.slice(1).map((frame) => frame.dt);
-  const respawns = (who) => events.filter((event) => event.name === `${who}.health.100`).length;
-  say(
-    '',
-    `      frames         ${frames.length}, ${(1000 * percentile(steps, 0.5)).toFixed(1)} ms each, 1 in 100 over ${(1000 * percentile(steps, 0.99)).toFixed(1)} ms`
+  const roundTrip = percentile(
+    frames.map((frame) => frame.rtt),
+    0.5
   );
-  say(
-    '',
-    `      round trip     ${percentile(
-      frames.map((frame) => frame.rtt),
-      0.5
-    )} ms`
-  );
-  say('', `      my snaps       ${countJumps(frames, 'rootX', 'rootZ')} jumps over 1 m, ${respawns('me')} respawns`);
-  say('', `      opponent snaps ${countJumps(frames, 'oRootX', 'oRootZ')} jumps over 1 m, ${respawns('other')} respawns`);
+  return [
+    note('frames', `${frames.length}, ${(1000 * percentile(steps, 0.5)).toFixed(1)} ms each, 1 in 100 over ${(1000 * percentile(steps, 0.99)).toFixed(1)} ms`),
+    note('round trip', `${roundTrip} ms`),
+    ...speedMeasures(recording),
+  ];
 }
 
 // The moments a character lost health on this client. A respawn fills it instead.
 export const healthDrops = (events, who, config) =>
   events.filter(({ name }) => name.startsWith(`${who}.health.`) && Number(name.slice(`${who}.health.`.length)) < config.Combat.MaximumHealth);
 
-// How many of the hits gave each kind of feedback, how long after the health dropped it began and how long it lasted. A
-// kind that was already going on when the hit landed is no answer to it and counts as missing.
-export function reportHitFeedback(frames, hits, kinds) {
+// How many of the hits gave each kind of feedback, and how long after the health dropped it began. A kind that was already
+// going on when the hit landed is no answer to it and counts as missing.
+export function hitFeedback(frames, hits, kinds) {
   const end = frames[frames.length - 1].t;
   const complete = hits.filter(({ t }) => t > frames[0].t && t + feedbackWindowSeconds < end);
-  for (const [name, isOn] of Object.entries(kinds)) {
+  return Object.entries(kinds).flatMap(([name, isOn]) => {
     const answers = complete.flatMap(({ t }) => {
       const first = frames.findIndex((frame) => frame.t >= t);
       const shown = frames.slice(first).filter((frame) => frame.t < t + feedbackWindowSeconds);
@@ -92,23 +120,16 @@ export function reportHitFeedback(frames, hits, kinds) {
       return [{ delay: shown[begin].t - t, length: shown[over].t - shown[begin].t }];
     });
     const delays = answers.map(({ delay }) => delay);
-    const timing =
-      answers.length > 0
-        ? `, begins after ${milliseconds(percentile(delays, 0.5))}, worst ${milliseconds(Math.max(...delays))}, lasts ${milliseconds(
-            percentile(
-              answers.map(({ length }) => length),
-              0.5
-            )
-          )}`
-        : '';
-    say('', `      ${name.padEnd(14)} on ${answers.length} of ${complete.length} hits${timing}`);
-  }
+    const lengths = answers.map(({ length }) => length);
+    const timing = `begins after ${milliseconds(percentile(delays, 0.5))}, worst ${milliseconds(Math.max(...delays))}, lasts ${milliseconds(percentile(lengths, 0.5))}`;
+    return [share(name, answers.length, complete.length, 'hits gave it'), ...(answers.length > 0 ? [note(`${name} time`, timing)] : [])];
+  });
 }
 
 // The control: a swing that hit nobody must not be felt as a hit.
-export function reportSilentMisses(frames, misses, kinds) {
+export function silentMisses(frames, misses, kinds) {
   const felt = misses.filter(({ from, to }) => frames.some((frame) => frame.t >= from && frame.t < to && Object.values(kinds).some((isOn) => isOn(frame))));
-  say(felt.length > 0 ? 'red' : '', `      misses         ${felt.length} of ${misses.length} swings without a hit paused, shook or sounded like one`);
+  return share('silent misses', misses.length - felt.length, misses.length, 'swings without a hit gave none of the feedback of one');
 }
 
 // The server's hitbox and a body are both upright capsules. This is how far apart in height their axes are, none when one
@@ -121,7 +142,7 @@ function heightBetween(frame, attack) {
 }
 
 // Compares the swings that touched the opponent on screen when their hitbox opened with those that did damage.
-export function reportHits(frames, events, config, isCounted) {
+export function hitMeasures({ frames, events, config }, isCounted = () => true) {
   const attack = config.Combat.BasicAttack;
   const windup = windupSeconds(config);
   let touched = 0;
@@ -144,9 +165,10 @@ export function reportHits(frames, events, config, isCounted) {
       unseen++;
     }
   }
-
-  say('', `      hits           ${landed} of ${touched} swings that touched the opponent on screen did damage`);
-  say('', `      ghost hits     ${unseen} swings did damage without touching it on screen`);
+  return [
+    share('hits', landed, touched, 'swings that touched the opponent on screen did damage'),
+    share('seen hits', landed, landed + unseen, 'swings that did damage touched it on screen'),
+  ];
 }
 
 export const windupSeconds = (config) => Math.ceil((config.Combat.BasicAttack.WindupMilliseconds * ticksPerSecond) / 1000) / ticksPerSecond;
