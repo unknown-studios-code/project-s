@@ -3,8 +3,8 @@ using ProjectS.Server.Characters;
 using ProjectS.Shared.Characters;
 using ProjectS.Simulation.Characters;
 using ProjectS.Tests.EditMode.Combat;
+using ProjectS.Tests.EditMode.Core;
 using UnityEngine;
-using AllocationConstraints = UnityEngine.TestTools.Constraints.ConstraintExtensions;
 
 namespace ProjectS.Tests.EditMode.Characters
 {
@@ -47,8 +47,8 @@ namespace ProjectS.Tests.EditMode.Characters
 
             // THEN
             Assert.That(
-                playRound,
-                AllocationConstraints.AllocatingGCMemory(Is.Not),
+                AllocationCounter.Count(playRound),
+                Is.Zero,
                 "The server runs this for every character on every tick and must leave no garbage."
             );
             Assert.That(

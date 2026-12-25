@@ -1,6 +1,6 @@
 using NUnit.Framework;
 using ProjectS.Shared.Characters;
-using AllocationConstraints = UnityEngine.TestTools.Constraints.ConstraintExtensions;
+using ProjectS.Tests.EditMode.Core;
 
 namespace ProjectS.Tests.EditMode.Combat
 {
@@ -45,8 +45,8 @@ namespace ProjectS.Tests.EditMode.Combat
 
             // THEN
             Assert.That(
-                playRound,
-                AllocationConstraints.AllocatingGCMemory(Is.Not),
+                AllocationCounter.Count(playRound),
+                Is.Zero,
                 "The server fights this for every character on every tick and must leave no garbage."
             );
             Assert.That(_fight.Hits.Count, Is.EqualTo(hitsBefore + 1), "The round must have landed its hit.");

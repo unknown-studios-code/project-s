@@ -1,9 +1,9 @@
 using NUnit.Framework;
 using ProjectS.Server.Combat;
+using ProjectS.Tests.EditMode.Core;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using AllocationConstraints = UnityEngine.TestTools.Constraints.ConstraintExtensions;
 
 namespace ProjectS.Tests.EditMode.Combat
 {
@@ -133,8 +133,8 @@ namespace ProjectS.Tests.EditMode.Combat
 
             // THEN
             Assert.That(
-                look,
-                AllocationConstraints.AllocatingGCMemory(Is.Not),
+                AllocationCounter.Count(look),
+                Is.Zero,
                 "Every character a swing touches is looked at, so a big fight must leave no garbage."
             );
         }

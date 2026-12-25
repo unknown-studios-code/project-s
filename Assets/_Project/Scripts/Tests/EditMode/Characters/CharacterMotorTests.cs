@@ -3,8 +3,8 @@ using System.Linq;
 using NUnit.Framework;
 using ProjectS.Shared.Characters;
 using ProjectS.Simulation.Characters;
+using ProjectS.Tests.EditMode.Core;
 using UnityEngine;
-using AllocationConstraints = UnityEngine.TestTools.Constraints.ConstraintExtensions;
 
 namespace ProjectS.Tests.EditMode.Characters
 {
@@ -221,8 +221,8 @@ namespace ProjectS.Tests.EditMode.Characters
 
             // THEN
             Assert.That(
-                move,
-                AllocationConstraints.AllocatingGCMemory(Is.Not),
+                AllocationCounter.Count(move),
+                Is.Zero,
                 "The server moves every character on every tick, so a jump must leave no garbage."
             );
         }
