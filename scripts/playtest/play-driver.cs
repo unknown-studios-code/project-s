@@ -49,7 +49,7 @@ public sealed class PlayDriver : MonoBehaviour
     // Called through SendMessage: steps separated by semicolons.
     private void Do(string steps)
     {
-        foreach (string step in steps.Split(';')) if (step.Trim().Length > 0) _steps.Enqueue(step.Trim());
+        foreach (string step in steps.Split(';').Select(each => each.Trim()).Where(each => each.Length > 0)) _steps.Enqueue(step);
     }
 
     private void Start()
@@ -87,12 +87,16 @@ public sealed class PlayDriver : MonoBehaviour
         {
             return _step(Time.unscaledTime - _stepStart);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (IsBadStep(exception))
         {
             Fail(exception.Message);
             return true;
         }
     }
+
+    // What a step that cannot be done throws: a key or an element that does not exist, a word that is no number, nobody to aim at.
+    private static bool IsBadStep(Exception exception) =>
+        exception is ArgumentException or FormatException or OverflowException or IndexOutOfRangeException or InvalidOperationException;
 
     private void Fail(string reason)
     {
@@ -111,7 +115,7 @@ public sealed class PlayDriver : MonoBehaviour
         {
             _step = Read(words[0], rest);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (IsBadStep(exception))
         {
             Fail(exception.Message);
         }
