@@ -26,6 +26,10 @@ Run these steps in order:
 
 If the working tree contains clearly unrelated changes, propose a split into multiple commits, confirm the grouping with the user, then create each commit in sequence with its own staged file set.
 
+### Inside a Run
+
+A `/start-task` run commits without asking, because starting it was the request. The branch and the run record give the IDs, the lead decides the split, and what this file would ask is decided from the diff. A commit that builds a task has `Implements: PJST-<n>`. One that improves it, or fixes an older problem on the way, has `Related: PJST-<n>`, because a resumed run reads `Implements:` to know which tasks exist. A scope that does not exist yet is the one question left: the run parks it.
+
 ### When Commits Fail
 
 - The hook fails on formatting: `lint-staged` already rewrote and re-staged what it could, so read its output — what remains is something no formatter fixes, usually a line over 160 characters. Fix it by hand and retry.

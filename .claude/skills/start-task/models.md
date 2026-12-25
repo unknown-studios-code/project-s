@@ -12,13 +12,19 @@ feature: opus xhigh
 bug: opus xhigh
 tech: opus xhigh
 fix-round: opus high
+verifier: opus high
+architecture-reviewer: opus xhigh
+architecture-explorer: opus high
 code-review: high
 ```
 
-| Role          | Used for                                                                   |
-| :------------ | :------------------------------------------------------------------------- |
-| `feature`     | The `task-worker` of a task whose `Type` is `Feature`                      |
-| `bug`         | The `task-worker` of a task whose `Type` is `Bug`                          |
-| `tech`        | The `task-worker` of a task whose `Type` is `Tech`                         |
-| `fix-round`   | A fresh `task-worker` that fixes a diff review, code review, or CI finding |
-| `code-review` | The level of the `code-review` skill run on each unit before its PR opens  |
+| Role                    | Used for                                                                     |
+| :---------------------- | :--------------------------------------------------------------------------- |
+| `feature`               | The `task-worker` of a task whose `Type` is `Feature`                        |
+| `bug`                   | The `task-worker` of a task whose `Type` is `Bug`                            |
+| `tech`                  | The `task-worker` of a task whose `Type` is `Tech`                           |
+| `fix-round`             | A fresh `task-worker` that fixes a finding or builds an accepted improvement |
+| `verifier`              | The `task-verifier` that plays the game                                      |
+| `architecture-reviewer` | The reviewer of each round of the improvement loop                           |
+| `architecture-explorer` | One per candidate of a round                                                 |
+| `code-review`           | The level of the `code-review` skill run on each unit before its PR opens    |

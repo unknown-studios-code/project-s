@@ -88,7 +88,7 @@ Never write `ID`, `Progress`, or the hidden helpers (`Done`, `Completed Tasks`, 
 | What is in progress | Rows query with a `status_is` filter on `Status` = `In progress`                                           |
 | Start a task        | Set `Status` = `In progress` and `Assignee` (see below); set `Branch` once the branch exists               |
 | PR opened           | Set `Branch` and `Pull Request` on the task (and on the story when the PR delivers the whole story)        |
-| PR merged           | Set the task's `Status` = `Done` only when the user confirms the merge                                     |
+| PR merged           | Set the task's `Status` = `Done` when GitHub reports the PR as merged (`gh pr view <n> --json state`)      |
 | Create a page       | Only when explicitly requested; templates and structure belong to `refine-task`                            |
 
 **Assignee on start.** Every write that sets `Status` = `In progress` on an epic, story or task also fills `Assignee` with the Notion user the MCP runs as (`notion-get-self`), in the same update. When `Assignee` already holds that user, leave it. When it holds someone else, keep them and report it instead of overwriting.

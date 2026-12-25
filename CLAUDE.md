@@ -24,7 +24,7 @@ Versions come from `ProjectSettings/ProjectVersion.txt` and `Packages/manifest.j
 | UI            | UI Toolkit (UXML, USS), MVP with plain C# Presenters                                                                      |
 | Text          | Localization 1.5.14, `pt-BR` and `en`                                                                                     |
 | Spawning      | `UnityEngine.Pool` with `maxSize` set; FishNet's pool for `NetworkObject`s                                                |
-| Tests         | Unity Test Framework 1.6.0 (EditMode, PlayMode), Multiplayer Play Mode 2.0.2                                              |
+| Tests         | Unity Test Framework 1.6.0 (EditMode, PlayMode); `npm run playtest`: a dedicated server and two clients at 150 ms         |
 | Editor bridge | `com.unity.pipeline` 1.0.1: `unity command`, `unity recompile` and `unity test` against the open Editor                   |
 | Checks        | CSharpier, `dotnet format` with pinned analyzers and banned API lists, Prettier, stylelint, cspell                        |
 
@@ -34,7 +34,7 @@ Each row replaces something the banned lists and tests reject: the legacy Input 
 
 A rule file loads when you read or edit a file its `paths:` match; `build-and-tooling.md` is always loaded. `file-naming.md` matches only content folders, so open it by path before naming or creating an asset. Rules marked with a check name are enforced by that check, whose failure message is the instruction.
 
-Verify every change with `npm run format`, then `npm run check` (both recompile through the open Editor first) and `npm run unity:test:editmode`, and report the pass and fail counts. A clean Unity Console is not a clean check.
+Verify every change with `npm run format`, then `npm run check` (both recompile through the open Editor first) and `npm run unity:test:editmode`, and report the pass and fail counts. A clean Unity Console is not a clean check. A change to how the game plays is also played: `npm run playtest`. Never ask the user to run, play or look at something you can check yourself.
 
 | Rule                    | Covers                                                                                               | Use it when                                              |
 | :---------------------- | :--------------------------------------------------------------------------------------------------- | :------------------------------------------------------- |
@@ -62,7 +62,9 @@ Work runs Notion (PJSE, PJSS, PJST) → branch (see Branch Naming) → commits �
 | `/open-pull-request` | Opens, updates and labels the pull request from the template, with Notion sync  | Opening or updating a pull request                        |
 | `/start-task`        | Implements an epic, story or task end to end, through merged PRs and Done pages | Only when the user runs it; never invoked on its own      |
 
-`/start-task` delegates each task's code to the `task-worker` agent (`.claude/agents/task-worker.md`) and reads its models from `.claude/skills/start-task/models.md`.
+**A message that asks to change how the game plays is a run too**, with or without a task ID ("make the jump higher"). Read `.claude/skills/start-task/SKILL.md` and follow it: write the Notion task first, update the GDD and every related task, then build, prove and deliver it on the task's branch. A question, a review, or a change to tooling and documents is not.
+
+`/start-task` delegates to the agents in `.claude/agents/`: `task-worker` builds, `task-verifier` plays the result, `architecture-reviewer` and `architecture-explorer` judge its shape. Their models are in `.claude/skills/start-task/models.md`.
 
 ## Branch Naming
 
@@ -84,4 +86,4 @@ These three are the only prefixes. A story branch takes `feat/` when any of its 
 - **Packages, plugins, project settings and checks are the user's call.** Ask before adding a dependency (`DependencyAllowlistTests`), changing a project or build setting, or loosening a check; `.claude/settings.json` asks before edits to the check files.
 - **Write player-facing text only as a `PLACEHOLDER` entry in the localization tables.** The developer writes the final text, and no AI-written text ships.
 - **Server-only data never reaches the client build**, and records keep IDs, not names (`unity-architecture.md` Rules 4 and 14).
-- **Never commit, push or open a pull request unless asked.** A request for a pull request is a request to push, and running `/start-task` is a request to branch, commit, push, open and auto-merge its pull requests.
+- **Never commit, push or open a pull request unless asked.** A request for a pull request is a request to push. Starting a run, with `/start-task` or with a message that asks for a change to the game, is a request to branch, commit, push, open and auto-merge its pull requests.
